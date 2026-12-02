@@ -21,9 +21,9 @@ export function WhatsAppReceiptImageModal({
   onClose,
   reservation,
   storeSettings,
-  initialType = 'kitchen', // 'kitchen' | 'reservation' | 'dual'
+  initialType = 'reservation',
 }) {
-  const [receiptType, setReceiptType] = useState(initialType);
+  const [receiptType, setReceiptType] = useState('reservation');
   const [isGenerating, setIsGenerating] = useState(false);
   const [imageBlob, setImageBlob] = useState(null);
   const [imageDataUrl, setImageDataUrl] = useState('');
@@ -35,7 +35,7 @@ export function WhatsAppReceiptImageModal({
   // Sync initial type on open
   useEffect(() => {
     if (isOpen) {
-      setReceiptType(initialType || 'kitchen');
+      setReceiptType('reservation');
       setCopiedSuccess(false);
       setStatusNotice('');
       setImageBlob(null);
@@ -201,43 +201,11 @@ export function WhatsAppReceiptImageModal({
           </button>
         </div>
 
-        {/* Receipt Type Selector Tabs */}
-        <div className="p-2 sm:p-3 bg-stone-100 border-b border-stone-200 flex items-center justify-center gap-1.5 shrink-0 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setReceiptType('kitchen')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              receiptType === 'kitchen'
-                ? 'bg-amber-700 text-white shadow-xs'
-                : 'bg-white hover:bg-stone-200 text-stone-700 border border-stone-300'
-            }`}
-          >
-            <span>👨‍🍳 بون المعمل للشيف (بدون أسعار)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setReceiptType('reservation')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              receiptType === 'reservation'
-                ? 'bg-brand-800 text-white shadow-xs'
-                : 'bg-white hover:bg-stone-200 text-stone-700 border border-stone-300'
-            }`}
-          >
-            <span>🧾 وصل الحجز المالي (مع الأسعار)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setReceiptType('dual')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              receiptType === 'dual'
-                ? 'bg-stone-900 text-white shadow-xs'
-                : 'bg-white hover:bg-stone-200 text-stone-700 border border-stone-300'
-            }`}
-          >
-            <span>📑 الوصل المزدوج (كلاهما)</span>
-          </button>
+        {/* Receipt Header Notice */}
+        <div className="p-2 sm:p-2.5 bg-stone-100 border-b border-stone-200 flex items-center justify-center gap-1.5 shrink-0">
+          <span className="text-xs font-bold text-brand-900 bg-white px-3 py-1 rounded-lg border border-stone-300">
+            🧾 صورة وصل الحجز المعتمدة للمشاركة وإرسال الطلبية بالواتساب
+          </span>
         </div>
 
         {/* Status Notification / Guide Banner */}

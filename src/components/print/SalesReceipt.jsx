@@ -12,17 +12,29 @@ export function SalesReceipt({ sale, storeSettings }) {
   const layout = storeSettings?.receiptLayout || {};
 
   const dateObj = new Date(sale.date);
-  const formattedDate = dateObj.toLocaleDateString('ar-IQ', {
+  const formattedDate = dateObj.toLocaleDateString('ar-IQ-u-nu-latn', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   });
-  const formattedTime = dateObj.toLocaleTimeString('ar-IQ', {
+  const formattedTime = dateObj.toLocaleTimeString('ar-IQ-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit',
   });
 
   const headerAlignClass = salesCfg.storeHeaderAlign === 'right' ? 'text-right' : 'text-center';
+
+  // Hide generic walk-in placeholder customer name automatically
+  const rawCustomerName = (sale.customerName || '').trim();
+  const hasRealCustomer =
+    rawCustomerName.length > 0 &&
+    !['زبون عام', 'زبون كاش مباشر', 'زبون مباشر', 'عام'].includes(rawCustomerName);
+
+  // Detect external delivery order to highlight prominently at top
+  const isDeliveryOrder =
+    Number(sale.deliveryFee) > 0 ||
+    Boolean(sale.isDelivery) ||
+    Boolean((sale.deliveryAddress || '').trim());
 
   return (
     <div className="receipt-container text-black bg-white select-none font-bold" style={typo.containerStyle}>
@@ -69,25 +81,85 @@ export function SalesReceipt({ sale, storeSettings }) {
         {salesCfg.ticketTitle && (
           <div
             style={{ fontSize: `${typo.sizes.body}px`, fontWeight: typo.blackWeightCss }}
-            className="border-2 border-black px-3 py-1 mt-1 inline-block bg-white text-black"
+            className="border-b-2 border-black px-2 pb-0.5 mt-1 inline-block text-black"
           >
             {salesCfg.ticketTitle}
           </div>
         )}
 
         {layout.header?.showPhones !== false && salesCfg.showPhones !== false && (
-          <div style={{ fontSize: `${typo.sizes.small}px` }} className="mt-1 font-mono font-bold text-black">
+          <div dir="ltr" style={{ fontSize: `${typo.sizes.small}px` }} className="mt-1 font-mono font-bold text-black">
             {layout.header?.phone || storeSettings.phone}
             {layout.header?.phone2 && ` | ${layout.header.phone2}`}
           </div>
         )}
 
         {layout.header?.showAddress !== false && salesCfg.showAddress !== false && (
-          <div style={{ fontSize: `${typo.sizes.small}px` }} className="text-black font-medium">
+          <div
+            style={{
+              fontSize: `${Math.max(11, typo.sizes.small + 1)}px`,
+              fontWeight: typo.blackWeightCss,
+            }}
+            className="text-black font-black mt-0.5"
+          >
             {layout.header?.address || storeSettings.address}
           </div>
         )}
       </div>
+
+      {/* Prominent Order Type Banner (Delivery Highlight at Top) */}
+      {isDeliveryOrder && (
+        <div className="my-1.5 border-2 border-black p-1.5 text-black bg-white space-y-0.5">
+          <div
+            style={{ fontSize: `${typo.sizes.body}px`, fontWeight: typo.blackWeightCss }}
+            className="text-center border-b border-dashed border-black pb-0.5"
+          >
+            ★ طلب توصيل خارجي (دليفري) ★
+          </div>
+          {hasRealCustomer && (
+            <div className="flex justify-between items-baseline" style={{ fontSize: `${typo.sizes.sub}px` }}>
+              <span className="font-black">{salesCfg.customerLabel || 'الزبون:'}</span>
+              <span
+                style={{
+                  fontSize: `${salesCfg.customerNameSize || typo.sizes.customerName}px`,
+                  fontWeight: salesCfg.customerNameBold !== false ? typo.blackWeightCss : typo.weightCss,
+                }}
+              >
+                {rawCustomerName}
+              </span>
+            </div>
+          )}
+          {salesCfg.showCustomerPhone !== false && sale.customerPhone && (
+            <div className="flex justify-between items-baseline" style={{ fontSize: `${typo.sizes.sub}px` }}>
+              <span className="font-black">{salesCfg.phoneLabel || 'رقم الهاتف:'}</span>
+              <span
+                dir="ltr"
+                className="font-mono font-black inline-block"
+                style={{
+                  fontSize: `${salesCfg.customerPhoneSize || typo.sizes.customerPhone}px`,
+                  fontWeight: salesCfg.customerPhoneBold !== false ? typo.blackWeightCss : typo.weightCss,
+                }}
+              >
+                {sale.customerPhone}
+              </span>
+            </div>
+          )}
+          {sale.deliveryAddress && (
+            <div className="flex justify-between gap-2" style={{ fontSize: `${typo.sizes.small}px` }}>
+              <span className="font-black shrink-0">العنوان:</span>
+              <span className="font-bold text-left break-words">{sale.deliveryAddress}</span>
+            </div>
+          )}
+          {Number(sale.deliveryFee) > 0 && (
+            <div className="flex justify-between" style={{ fontSize: `${typo.sizes.small}px` }}>
+              <span className="font-black">أجور التوصيل:</span>
+              <span className="font-mono font-black">
+                +{Number(sale.deliveryFee).toLocaleString()} {storeSettings.currency}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Invoice Meta */}
       <div style={{ fontSize: `${typo.sizes.sub}px` }} className={`py-2 ${typo.dividerClass} space-y-0.5 text-black`}>
@@ -111,23 +183,29 @@ export function SalesReceipt({ sale, storeSettings }) {
           {layout.customer?.showWorker !== false && (
             <span>{salesCfg.cashierLabel || 'الكاشير:'} {sale.cashierName || storeSettings.cashierName}</span>
           )}
-          <span className="font-bold">
-            {salesCfg.customerLabel || 'الزبون:'}{' '}
+          {!isDeliveryOrder && (
+            <span className="font-bold">استلام من المحل</span>
+          )}
+        </div>
+        {!isDeliveryOrder && hasRealCustomer && (
+          <div className="flex justify-between items-baseline">
+            <span className="font-black">{salesCfg.customerLabel || 'الزبون:'}</span>
             <span
               style={{
                 fontSize: `${salesCfg.customerNameSize || typo.sizes.customerName}px`,
                 fontWeight: salesCfg.customerNameBold !== false ? typo.blackWeightCss : typo.weightCss,
               }}
             >
-              {sale.customerName || 'زبون عام'}
+              {rawCustomerName}
             </span>
-          </span>
-        </div>
-        {salesCfg.showCustomerPhone !== false && sale.customerPhone && (
+          </div>
+        )}
+        {!isDeliveryOrder && salesCfg.showCustomerPhone !== false && sale.customerPhone && (
           <div className="flex justify-between items-baseline">
             <span className="font-black">{salesCfg.phoneLabel || 'رقم الهاتف:'}</span>
             <span
-              className="font-mono font-black"
+              dir="ltr"
+              className="font-mono font-black inline-block"
               style={{
                 fontSize: `${salesCfg.customerPhoneSize || typo.sizes.customerPhone}px`,
                 fontWeight: salesCfg.customerPhoneBold !== false ? typo.blackWeightCss : typo.weightCss,
@@ -151,13 +229,13 @@ export function SalesReceipt({ sale, storeSettings }) {
 
       {/* Line Items Table */}
       <div className={`py-2 ${typo.dividerClass} text-black`}>
-        <table className="w-full text-right" style={{ fontSize: `${typo.sizes.sub}px` }}>
+        <table className="w-full text-right border-collapse" style={{ fontSize: `${typo.sizes.sub}px` }}>
           <thead>
             <tr className={`border-b-2 border-black`} style={{ fontWeight: typo.blackWeightCss }}>
-              <th className="py-1 w-11 text-center">الكمية</th>
-              <th className="py-1 pr-1">الصنف</th>
-              <th className="py-1 text-center">السعر</th>
-              <th className="py-1 text-left">الإجمالي</th>
+              <th className="py-1 pl-1 text-center whitespace-nowrap">الكمية</th>
+              <th className="py-1 px-1 w-full">الصنف</th>
+              <th className="py-1 px-1 text-center whitespace-nowrap">السعر</th>
+              <th className="py-1 pr-1 text-left whitespace-nowrap">الإجمالي</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-black">
@@ -167,7 +245,7 @@ export function SalesReceipt({ sale, storeSettings }) {
               return (
                 <tr key={idx} className="align-top">
                   <td
-                    className="py-1.5 text-center font-mono whitespace-nowrap"
+                    className="py-1.5 pl-1 text-center font-mono whitespace-nowrap"
                     style={{
                       fontSize: `${salesCfg.priceSize || typo.sizes.price}px`,
                       fontWeight: salesCfg.priceBold !== false ? typo.blackWeightCss : typo.weightCss,
@@ -175,7 +253,7 @@ export function SalesReceipt({ sale, storeSettings }) {
                   >
                     {isWeighted ? `${item.quantity} كغم` : item.quantity}
                   </td>
-                  <td className="py-1.5 pr-1">
+                  <td className="py-1.5 px-1">
                     <div
                       style={{
                         fontSize: `${salesCfg.itemNameSize || typo.sizes.productName}px`,
@@ -185,17 +263,17 @@ export function SalesReceipt({ sale, storeSettings }) {
                     >
                       {item.product.name}
                     </div>
-                    <div
-                      style={{
-                        fontSize: `${Math.max(10, (salesCfg.itemNameSize || 15) - 3)}px`,
-                        fontWeight: typo.weightCss,
-                      }}
-                      className="text-black font-mono font-bold"
-                    >
-                      {isWeighted
-                        ? `${item.quantity} كغم × ${item.unitPrice.toLocaleString()} ${storeSettings.currency}`
-                        : `${item.quantity} × ${item.unitPrice.toLocaleString()} ${storeSettings.currency}`}
-                    </div>
+                    {isWeighted && (
+                      <div
+                        style={{
+                          fontSize: `${Math.max(10, (salesCfg.itemNameSize || 15) - 3)}px`,
+                          fontWeight: typo.weightCss,
+                        }}
+                        className="text-black font-mono font-bold"
+                      >
+                        {`${item.quantity} كغم × ${item.unitPrice.toLocaleString()} ${storeSettings.currency}`}
+                      </div>
+                    )}
                     {item.isOverridden && (
                       <div
                         style={{
@@ -213,18 +291,18 @@ export function SalesReceipt({ sale, storeSettings }) {
                         }}
                         className="text-black font-bold font-mono"
                       >
-                        خصم: -{item.discount.toLocaleString()} ${storeSettings.currency}
+                        خصم: -{item.discount.toLocaleString()} {storeSettings.currency}
                       </div>
                     )}
                   </td>
                   <td
-                    className="py-1.5 text-center font-mono font-bold"
+                    className="py-1.5 px-1 text-center font-mono font-bold whitespace-nowrap"
                     style={{ fontSize: `${salesCfg.priceSize || typo.sizes.price}px` }}
                   >
                     {item.unitPrice.toLocaleString()}
                   </td>
                   <td
-                    className="py-1.5 text-left font-mono"
+                    className="py-1.5 pr-1 text-left font-mono whitespace-nowrap"
                     style={{
                       fontSize: `${salesCfg.priceSize || typo.sizes.price}px`,
                       fontWeight: salesCfg.priceBold !== false ? typo.blackWeightCss : typo.weightCss,
@@ -280,14 +358,14 @@ export function SalesReceipt({ sale, storeSettings }) {
         )}
 
         <div
-          className={`flex justify-between items-baseline pt-1.5 border-t-2 border-black`}
+          className={`flex justify-between items-baseline pt-1.5 border-t-2 border-black gap-2`}
           style={{
             fontSize: `${Math.round((salesCfg.totalsSize || 15) * 1.25)}px`,
             fontWeight: salesCfg.totalsBold !== false ? typo.blackWeightCss : typo.weightCss,
           }}
         >
-          <span>المجموع الكلي المطلوب:</span>
-          <span className="font-mono">
+          <span className="whitespace-nowrap">المجموع الكلي:</span>
+          <span className="font-mono whitespace-nowrap">
             {sale.netTotal.toLocaleString()} {storeSettings.currency}
           </span>
         </div>

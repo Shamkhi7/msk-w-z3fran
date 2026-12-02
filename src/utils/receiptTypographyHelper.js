@@ -257,21 +257,7 @@ export function getReceiptTypography(storeSettings, ticketType = 'sale') {
   }
 
   if (ticketType === 'kitchen' || ticketType === 'kitchen_ticket') {
-    const kit = getKitchenTicketTypography(storeSettings);
-    return {
-      ...kit,
-      layout: storeSettings?.receiptLayout || DEFAULT_RECEIPT_LAYOUT,
-      headerSize: kit.sizes.title,
-      headerBold: true,
-      productNameSize: kit.sizes.customer,
-      productNameBold: kit.config.customerNameBold !== false,
-      notesSize: kit.sizes.specs,
-      notesBold: kit.config.specsAndNotesBold !== false,
-      priceSize: 14,
-      priceBold: false,
-      lineSpacing: 'normal',
-      totalsBorderClass: 'border-2 border-black',
-    };
+    return getReceiptTypography(storeSettings, 'reservation');
   }
 
   // Default: Direct Sales Receipt

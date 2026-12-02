@@ -16,6 +16,54 @@ import { numberToArabicWords } from '../../utils/arabicNumberToWords';
 import { ManagePresetExpensesModal } from './ManagePresetExpensesModal';
 import { ManagerPinModal } from '../treasury/ManagerPinModal';
 
+function getLocalDateStr(d = new Date()) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function buildLocalExpenseIso(dateStr, existingIso = null) {
+  const now = new Date();
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return existingIso || now.toISOString();
+  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+
+  // If editing and the date didn't change, preserve the exact original timestamp
+  if (existingIso) {
+    const orig = new Date(existingIso);
+    if (!Number.isNaN(orig.getTime())) {
+      if (getLocalDateStr(orig) === dateStr) {
+        return orig.toISOString();
+      }
+      // Date was changed while editing: keep original time-of-day on the new local date
+      const updated = new Date(
+        y,
+        m - 1,
+        d,
+        orig.getHours(),
+        orig.getMinutes(),
+        orig.getSeconds(),
+        orig.getMilliseconds()
+      );
+      return updated.toISOString();
+    }
+  }
+
+  // New voucher: combine selected local date with the exact current local time
+  const combined = new Date(
+    y,
+    m - 1,
+    d,
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds(),
+    now.getMilliseconds()
+  );
+  return combined.toISOString();
+}
+
 export function ExpenseFormModal({ isOpen, onClose, initialData = null }) {
   const {
     addExpense,
@@ -33,7 +81,7 @@ export function ExpenseFormModal({ isOpen, onClose, initialData = null }) {
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(safeCategories[0] || 'نسريات ومصاريف يومية');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => getLocalDateStr());
   const [selectedPresetId, setSelectedPresetId] = useState(null);
 
   // Manager configuration & PIN modals
@@ -47,17 +95,18 @@ export function ExpenseFormModal({ isOpen, onClose, initialData = null }) {
       setAmount(String(initialData.amount || ''));
       setDescription(initialData.description || '');
       setCategory(initialData.category || safeCategories[0] || 'مواد أولية');
+      const parsedOrig = initialData.date ? new Date(initialData.date) : null;
       setDate(
-        initialData.date
-          ? new Date(initialData.date).toISOString().split('T')[0]
-          : new Date().toISOString().split('T')[0]
+        parsedOrig && !Number.isNaN(parsedOrig.getTime())
+          ? getLocalDateStr(parsedOrig)
+          : getLocalDateStr()
       );
       setSelectedPresetId(null);
     } else {
       setAmount('');
       setDescription('');
       setCategory(safeCategories[0] || 'نسريات ومصاريف يومية');
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(getLocalDateStr());
       setSelectedPresetId(null);
     }
   }, [initialData, isOpen, safeCategories]);
@@ -108,14 +157,14 @@ export function ExpenseFormModal({ isOpen, onClose, initialData = null }) {
         amount: numAmount,
         description: description.trim(),
         category,
-        date: new Date(date).toISOString(),
+        date: buildLocalExpenseIso(date, initialData.date),
       });
     } else {
       addExpense({
         amount: numAmount,
         description: description.trim(),
         category,
-        date: new Date(date).toISOString(),
+        date: buildLocalExpenseIso(date),
       });
     }
 

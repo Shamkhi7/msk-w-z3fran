@@ -37,7 +37,6 @@ import {
   DEFAULT_RECEIPT_LAYOUT,
   DEFAULT_SALES_RECEIPT_CONFIG,
   DEFAULT_RESERVATION_RECEIPT_CONFIG,
-  DEFAULT_KITCHEN_TICKET_CONFIG,
 } from '../../data/defaultData';
 
 export function SettingsModule() {
@@ -197,16 +196,6 @@ export function SettingsModule() {
     }));
   };
 
-  const handleUpdateKitchenConfig = (key, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      kitchenTicketConfig: {
-        ...(prev.kitchenTicketConfig || DEFAULT_KITCHEN_TICKET_CONFIG),
-        [key]: value,
-      },
-    }));
-  };
-
   const handleResetReceiptConfig = (tab) => {
     if (tab === 'sales') {
       setFormData((prev) => ({
@@ -220,12 +209,6 @@ export function SettingsModule() {
         reservationReceiptConfig: { ...DEFAULT_RESERVATION_RECEIPT_CONFIG },
       }));
       showToast('تمت استعادة الإعدادات الافتراضية لوصل حجز الزبون بنجاح', 'info');
-    } else if (tab === 'kitchen') {
-      setFormData((prev) => ({
-        ...prev,
-        kitchenTicketConfig: { ...DEFAULT_KITCHEN_TICKET_CONFIG },
-      }));
-      showToast('تمت استعادة الإعدادات الافتراضية لبون المعمل بنجاح', 'info');
     }
   };
 
@@ -252,7 +235,6 @@ export function SettingsModule() {
       receiptLayout: { ...DEFAULT_RECEIPT_LAYOUT },
       salesReceiptConfig: { ...DEFAULT_SALES_RECEIPT_CONFIG },
       reservationReceiptConfig: { ...DEFAULT_RESERVATION_RECEIPT_CONFIG },
-      kitchenTicketConfig: { ...DEFAULT_KITCHEN_TICKET_CONFIG },
     }));
     showToast('تمت استعادة كافة التنسيقات والخطوط الافتراضية للوصولات بنجاح', 'info');
   };
@@ -329,75 +311,58 @@ export function SettingsModule() {
 
   return (
     <div className="h-full flex flex-col bg-[#FAF8F5] select-none overflow-hidden">
-      {/* Top Header Bar */}
-      <div className="bg-white border-b border-warm-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand-900 text-gold-400 flex items-center justify-center shadow-xs">
-            <Sliders className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-black text-brand-900 tracking-tight">
-                إعدادات المنظومة وتخصيص الطباعة
-              </h2>
-              <span className="bg-gold-500/20 text-brand-950 border border-gold-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                صلاحية المدير العام 🛡️
-              </span>
-            </div>
-            <p className="text-xs text-stone-500">
-              تحكم كامل بهوية المحل، والخطوط الحرارية 80mm، والورديات، والأمان، والنسخ الاحتياطي
-            </p>
-          </div>
+      {/* Studio Sub-tabs & Save Command Bar */}
+      <div className="bg-white/95 border-b border-warm-200/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        {/* Clean Pill Sub-tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'typography', label: 'الوصولات والطباعة', icon: Type },
+            { id: 'identity', label: 'هوية المتجر', icon: Store },
+            { id: 'shifts', label: 'الورديات والمواقيت', icon: Clock },
+            { id: 'menu_staff', label: 'القائمة والموظفون', icon: Palette },
+            { id: 'security', label: 'الأمان والرموز', icon: KeyRound },
+            { id: 'backup', label: 'النسخ الاحتياطي', icon: FileDown },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-brand-800 text-white shadow-xs font-black'
+                    : 'bg-warm-50 text-stone-600 hover:bg-warm-100 border border-warm-200'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-gold-300' : 'text-stone-500'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Global Actions */}
-        <div className="flex items-center gap-2">
+        {/* Global Save & Reset Controls */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleResetTypographyDefaults}
             title="استعادة الإعدادات الافتراضية للخطوط"
-            className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-2 bg-warm-50 hover:bg-warm-100 border border-warm-200 text-stone-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">افتراضي الخطوط</span>
+            <span className="hidden sm:inline">استعادة الافتراضي</span>
           </button>
 
           <button
             type="button"
             onClick={handleSaveAll}
-            className="px-4 py-2 bg-brand-800 hover:bg-brand-900 text-white font-black rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
+            className="px-4 py-2 bg-gradient-to-b from-brand-700 to-brand-900 hover:brightness-110 text-white font-black rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-brand-950/20 border border-gold-400/30 transition-all active:scale-95 cursor-pointer"
           >
-            <Save className="w-4 h-4 text-gold-400" />
-            <span>حفظ التغييرات 💾</span>
+            <Save className="w-4 h-4 text-gold-300" />
+            <span>حفظ التغييرات</span>
           </button>
         </div>
-      </div>
-
-      {/* Internal Navigation Subtabs */}
-      <div className="px-4 bg-white border-b border-warm-200 flex items-center gap-2 overflow-x-auto shrink-0">
-        {[
-          { id: 'typography', label: 'خطوط وطباعة الوصولات 🖨️', icon: Type },
-          { id: 'identity', label: 'معلومات المتجر والهوية 🏪', icon: Store },
-          { id: 'shifts', label: 'الورديات ومواقيت الشفت ⏰', icon: Clock },
-          { id: 'menu_staff', label: 'القائمة والموظفون 🎨', icon: Palette },
-          { id: 'security', label: 'الرموز الأمنية والحماية 🔐', icon: KeyRound },
-          { id: 'backup', label: 'النسخ الاحتياطي والبيانات 💾', icon: FileDown },
-        ].map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`py-2.5 px-3 rounded-t-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border-b-2 flex items-center gap-1.5 ${
-                isActive
-                  ? 'border-brand-800 text-brand-900 bg-warm-50 font-extrabold'
-                  : 'border-transparent text-stone-600 hover:text-brand-800'
-              }`}
-            >
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
       </div>
 
       {/* Main Two-Column Layout */}
@@ -415,7 +380,6 @@ export function SettingsModule() {
                 onUpdateLogo={(logoData) => setFormData((prev) => ({ ...prev, logo: logoData }))}
                 onUpdateSalesConfig={handleUpdateSalesConfig}
                 onUpdateReservationConfig={handleUpdateReservationConfig}
-                onUpdateKitchenConfig={handleUpdateKitchenConfig}
                 onResetConfig={handleResetReceiptConfig}
               />
 
@@ -1101,14 +1065,11 @@ export function SettingsModule() {
             activeTicketType={
               activeReceiptTab === 'sales'
                 ? 'sale_invoice'
-                : activeReceiptTab === 'reservation'
-                ? 'cake_reservation'
-                : 'kitchen_ticket'
+                : 'cake_reservation'
             }
             onTicketTypeChange={(type) => {
               if (type === 'sale_invoice') setActiveReceiptTab('sales');
-              else if (type === 'cake_reservation') setActiveReceiptTab('reservation');
-              else if (type === 'kitchen_ticket') setActiveReceiptTab('kitchen');
+              else setActiveReceiptTab('reservation');
             }}
           />
         </div>

@@ -105,7 +105,7 @@ export function ProductReportsModule() {
 
   // Human-readable Period Label
   const periodLabel = useMemo(() => {
-    const todayStr = new Date().toLocaleDateString('ar-IQ');
+    const todayStr = new Date().toLocaleDateString('ar-IQ-u-nu-latn');
     const shiftSuffix =
       shiftFilter === 'ALL'
         ? ''
@@ -201,16 +201,17 @@ export function ProductReportsModule() {
       }
 
       if (periodPreset === 'today') {
-        const saleDateStr = saleDate.toISOString().split('T')[0];
-        return saleDateStr === todayDateStr;
+        const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const localSale = `${saleDate.getFullYear()}-${String(saleDate.getMonth() + 1).padStart(2, '0')}-${String(saleDate.getDate()).padStart(2, '0')}`;
+        return localSale === localToday;
       }
       if (periodPreset === 'week') {
-        const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        return saleDate >= sevenDaysAgo;
+        const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+        return saleDate >= weekStart;
       }
       if (periodPreset === 'month') {
-        const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        return saleDate >= thirtyDaysAgo;
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29, 0, 0, 0, 0);
+        return saleDate >= monthStart;
       }
       if (periodPreset === 'custom') {
         if (customStartDate) {
@@ -720,7 +721,7 @@ export function ProductReportsModule() {
     setResetPinError('');
     const resetDateObj = new Date(resetTimestamp);
     setSuccessNotice(
-      `تم تصفير عدادات حركة الأصناف بنجاح وبدء دورة إحصائية جديدة (${resetDateObj.toLocaleDateString('ar-IQ')} - ${resetDateObj.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}). كافة الفواتير وسجلات اليوميات والتقارير المالية محفوظة بالكامل.`
+      `تم تصفير عدادات حركة الأصناف بنجاح وبدء دورة إحصائية جديدة (${resetDateObj.toLocaleDateString('ar-IQ-u-nu-latn')} - ${resetDateObj.toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}). كافة الفواتير وسجلات اليوميات والتقارير المالية محفوظة بالكامل.`
     );
   };
 
@@ -763,94 +764,71 @@ export function ProductReportsModule() {
 
   return (
     <div className="flex flex-col h-full bg-[#FAF8F5] overflow-hidden select-none">
-      {/* Top Header */}
-      <div className="p-3 sm:p-4 bg-white border-b border-warm-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-brand-800 text-gold-400 flex items-center justify-center font-bold">
-            <BarChart3 className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-brand-900 leading-tight">
-              {activeReportSubTab === 'products'
-                ? 'تقرير مبيعات وحركة الأصناف'
-                : activeReportSubTab === 'peak_hours'
-                ? 'تقرير ساعات الذروة ومقارنة الشفتات'
-                : 'تقرير مبيعات الدفع الإلكتروني (البطاقات)'}
-            </h2>
-            <p className="text-[11px] text-stone-500">
-              {activeReportSubTab === 'products'
-                ? 'تحليل حركة بيع المنتجات والكميات والعائد المالي حسب الفترة المحددة مع خصم المردودات تلقائياً'
-                : activeReportSubTab === 'peak_hours'
-                ? 'تحليل أوقات الذروة الساعية، وتوزيع الإيراد وأداء الشفت الصباحي مقابل المسائي'
-                : 'تحليل دقيق لكافة مقبوضات البطاقات والشبكة والمعزولة بالكامل عن الصندوق النقدي'}
-            </p>
-          </div>
-        </div>
-
-        {/* Center Sub-Tabs Switcher */}
-        <div className="flex items-center gap-1 bg-warm-100 p-1 rounded-xl border border-warm-300">
+      {/* Executive Sub-Tabs & Action Strip */}
+      <div className="px-4 py-3 bg-white/95 border-b border-warm-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        {/* Segmented Sub-Tabs Switcher */}
+        <div className="flex items-center gap-1 bg-warm-100/90 p-1 rounded-2xl border border-warm-200 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveReportSubTab('products')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               activeReportSubTab === 'products'
-                ? 'bg-brand-800 text-white shadow-xs'
-                : 'text-stone-700 hover:bg-white/60'
+                ? 'bg-brand-800 text-white shadow-xs font-black'
+                : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            حركة ومبيعات الأصناف
+            <BarChart3 className={`w-3.5 h-3.5 ${activeReportSubTab === 'products' ? 'text-gold-300' : 'text-stone-500'}`} />
+            <span>حركة ومبيعات الأصناف</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveReportSubTab('peak_hours')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               activeReportSubTab === 'peak_hours'
-                ? 'bg-brand-800 text-white shadow-xs'
-                : 'text-stone-700 hover:bg-white/60'
+                ? 'bg-brand-800 text-white shadow-xs font-black'
+                : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            <Clock className="w-3.5 h-3.5 text-gold-400" />
+            <Clock className={`w-3.5 h-3.5 ${activeReportSubTab === 'peak_hours' ? 'text-gold-300' : 'text-stone-500'}`} />
             <span>ساعات الذروة والشفتات</span>
           </button>
           {isManager && (
             <button
               type="button"
               onClick={() => setActiveReportSubTab('electronic')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                 activeReportSubTab === 'electronic'
-                  ? 'bg-brand-800 text-white shadow-xs'
-                  : 'text-stone-700 hover:bg-white/60'
+                  ? 'bg-brand-800 text-white shadow-xs font-black'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <CreditCard className="w-3.5 h-3.5 text-gold-400" />
+              <CreditCard className={`w-3.5 h-3.5 ${activeReportSubTab === 'electronic' ? 'text-gold-300' : 'text-stone-500'}`} />
               <span>مبيعات الدفع الإلكتروني</span>
             </button>
           )}
         </div>
 
-        {/* Action Buttons Group (Shown for products sub-tab) */}
+        {/* Action Buttons Group */}
         {activeReportSubTab === 'products' && (
           <div className="flex items-center gap-2">
-            {/* Action Button: Reset Product Movement (Manager Only) */}
             <button
               type="button"
               onClick={handleOpenResetModal}
-              title="تصفير عدادات كميات ومبيعات الأصناف لبدء دورة إحصائية جديدة (محمي برمز المدير)"
-              className="bg-rose-700 hover:bg-rose-800 text-white font-bold px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-xs hover:shadow-md transition-all cursor-pointer active:scale-98 border border-rose-600/40"
+              title="تصفير عدادات كميات ومبيعات الأصناف لبدء دورة إحصائية جديدة"
+              className="bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border border-rose-200"
             >
-              <RotateCcw className="w-4 h-4 text-rose-200" />
+              <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
               <span>تصفير الإحصائيات</span>
             </button>
 
-            {/* Action Button: Print 72.1mm Thermal Report */}
             <button
               type="button"
               onClick={handlePrintReport}
-              title="طباعة تقرير حركة ومبيعات الأصناف على رول الفواتير الحراري (72.1mm)"
-              className="bg-brand-800 hover:bg-brand-900 text-white font-black px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98 border border-gold-500/30"
+              title="طباعة تقرير حركة ومبيعات الأصناف حرارياً (72.1mm)"
+              className="bg-gradient-to-b from-brand-700 to-brand-900 hover:brightness-110 text-white font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-brand-950/20 border border-gold-400/30 transition-all cursor-pointer active:scale-95"
             >
-              <Printer className="w-4 h-4 text-gold-400" />
-              <span>طباعة (وصل حراري)</span>
+              <Printer className="w-4 h-4 text-gold-300" />
+              <span>طباعة التقرير</span>
             </button>
           </div>
         )}
@@ -871,7 +849,7 @@ export function ProductReportsModule() {
               <span>
                 الدورة الإحصائية الحالية: بدأت بتاريخ{' '}
                 <span className="font-mono font-black text-amber-950">
-                  {new Date(productMovementResetAt).toLocaleDateString('ar-IQ')} (الساعة {new Date(productMovementResetAt).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})
+                  {new Date(productMovementResetAt).toLocaleDateString('ar-IQ-u-nu-latn')} (الساعة {new Date(productMovementResetAt).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })})
                 </span>
               </span>
             </div>
@@ -905,7 +883,7 @@ export function ProductReportsModule() {
           <div>
             <span className="text-xs font-bold text-stone-500">إجمالي القطع الصافية المباعة:</span>
             <div className="text-2xl font-mono font-black text-brand-900 mt-1">
-              {totals.totalQuantity.toLocaleString('ar-IQ', { maximumFractionDigits: 3 })}{' '}
+              {totals.totalQuantity.toLocaleString('ar-IQ-u-nu-latn', { maximumFractionDigits: 3 })}{' '}
               <span className="text-xs font-sans font-normal text-stone-500">قطعة</span>
             </div>
             <div className="text-[10px] text-stone-400 mt-0.5 flex items-center gap-1.5">
@@ -1225,7 +1203,7 @@ export function ProductReportsModule() {
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-black text-brand-900 text-sm">
                           <div>
-                            {item.quantity.toLocaleString('ar-IQ', { maximumFractionDigits: 3 })}{' '}
+                            {item.quantity.toLocaleString('ar-IQ-u-nu-latn', { maximumFractionDigits: 3 })}{' '}
                             <span className="text-[10px] font-sans font-normal text-stone-500">
                               {isWeightedProduct(item) || item.quantity % 1 !== 0 ? 'كغم' : 'قطعة'}
                             </span>
@@ -1281,7 +1259,7 @@ export function ProductReportsModule() {
                 <div>
                   <span className="text-[10px] font-sans text-warm-300 ml-1">إجمالي المبيعات الصافية:</span>
                   <span className="text-base sm:text-lg text-white">
-                    {totals.totalQuantity.toLocaleString('ar-IQ', { maximumFractionDigits: 3 })}
+                    {totals.totalQuantity.toLocaleString('ar-IQ-u-nu-latn', { maximumFractionDigits: 3 })}
                   </span>
                   {totals.totalReturnedQty > 0 && (
                     <span className="text-[10px] text-rose-300 font-sans mr-2 font-normal">

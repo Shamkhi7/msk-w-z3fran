@@ -47,12 +47,12 @@ export function ProductMovementReceipt({ reportData, storeSettings }) {
     reportData.totalMoldsRev ?? moldStats.reduce((s, m) => s + m.totalRevenue, 0);
 
   const dateObj = printedAt ? new Date(printedAt) : new Date();
-  const formattedDate = dateObj.toLocaleDateString('ar-IQ', {
+  const formattedDate = dateObj.toLocaleDateString('ar-IQ-u-nu-latn', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   });
-  const formattedTime = dateObj.toLocaleTimeString('ar-IQ', {
+  const formattedTime = dateObj.toLocaleTimeString('ar-IQ-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -91,7 +91,7 @@ export function ProductMovementReceipt({ reportData, storeSettings }) {
           <div className="flex justify-between text-[9px]">
             <span className="font-black">بداية الدورة الإحصائية:</span>
             <span className="font-mono font-bold">
-              {new Date(cycleStartDate).toLocaleDateString('ar-IQ')} ({new Date(cycleStartDate).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})
+              {new Date(cycleStartDate).toLocaleDateString('ar-IQ-u-nu-latn')} ({new Date(cycleStartDate).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })})
             </span>
           </div>
         )}

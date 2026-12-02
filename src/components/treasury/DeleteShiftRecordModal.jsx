@@ -79,7 +79,7 @@ export function DeleteShiftRecordModal({
 
   const recordNo = shiftRecord.shiftNo || shiftRecord.reportNo || shiftRecord.id;
   const recordDate = shiftRecord.closedAt
-    ? `${new Date(shiftRecord.closedAt).toLocaleDateString('ar-IQ')} - ${new Date(shiftRecord.closedAt).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}`
+    ? `${new Date(shiftRecord.closedAt).toLocaleDateString('ar-IQ-u-nu-latn')} - ${new Date(shiftRecord.closedAt).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}`
     : 'تاريخ غير محدد';
   const recordCash = Number(shiftRecord.netCash || 0).toLocaleString();
 

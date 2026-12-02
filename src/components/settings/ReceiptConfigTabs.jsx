@@ -2,19 +2,16 @@ import React, { useRef } from 'react';
 import {
   FileText,
   Cake,
-  ChefHat,
   RotateCcw,
   Sliders,
   Type,
   Image,
   Upload,
   Trash2,
-  EyeOff,
 } from 'lucide-react';
 import {
   DEFAULT_SALES_RECEIPT_CONFIG,
   DEFAULT_RESERVATION_RECEIPT_CONFIG,
-  DEFAULT_KITCHEN_TICKET_CONFIG,
 } from '../../data/defaultData';
 import { getLogoFilter } from '../../utils/receiptTypographyHelper';
 
@@ -406,7 +403,6 @@ export function ReceiptConfigTabs({
   onUpdateLogo,
   onUpdateSalesConfig,
   onUpdateReservationConfig,
-  onUpdateKitchenConfig,
   onResetConfig,
 }) {
   const currentLogo = storeSettings?.logo || '/logo.png';
@@ -419,11 +415,6 @@ export function ReceiptConfigTabs({
   const resCfg = {
     ...DEFAULT_RESERVATION_RECEIPT_CONFIG,
     ...(storeSettings?.reservationReceiptConfig || {}),
-  };
-
-  const kitCfg = {
-    ...DEFAULT_KITCHEN_TICKET_CONFIG,
-    ...(storeSettings?.kitchenTicketConfig || {}),
   };
 
   const tabs = [
@@ -441,33 +432,26 @@ export function ReceiptConfigTabs({
       icon: Cake,
       badge: 'نسخة العميل',
     },
-    {
-      id: 'kitchen',
-      label: '3. بون المعمل (الشيف)',
-      shortLabel: 'بون المعمل',
-      icon: ChefHat,
-      badge: 'نسخة الإنتاج',
-    },
   ];
 
   return (
-    <div className="bg-white border border-warm-200 rounded-2xl shadow-xs overflow-hidden select-none space-y-0">
-      {/* Tab Switcher Bar */}
-      <div className="p-3 bg-stone-900 text-white border-b border-stone-800">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gold-500/20 text-gold-400 flex items-center justify-center">
+    <div className="bg-white border border-warm-200/80 rounded-2xl shadow-card overflow-hidden select-none space-y-0">
+      {/* Velvet Tab Switcher Bar */}
+      <div className="p-3.5 bg-gradient-to-l from-brand-900 via-brand-800 to-brand-800 text-white border-b border-gold-400/25">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/10 border border-gold-400/35 text-gold-300 flex items-center justify-center">
               <Sliders className="w-4 h-4" />
             </div>
             <div>
               <h3 className="font-black text-xs sm:text-sm text-white flex items-center gap-2">
                 <span>تخصيص وإعدادات الوصولات المنفصلة</span>
-                <span className="bg-brand-900 text-gold-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-gold-500/30">
-                  إعدادات معزولة 3 فئات 🔒
+                <span className="bg-black/25 text-gold-200 text-[10px] font-bold px-2 py-0.5 rounded-full border border-gold-400/30">
+                  فئتين معزولتين
                 </span>
               </h3>
-              <p className="text-[11px] text-stone-400">
-                كل وصل له إعداداته المستقلة تماماً بدون أي تداخل في الخطوط أو الأحجام
+              <p className="text-[11px] text-warm-200/75">
+                كل وصل يحتفظ بخطوطه وأحجامه ونصوصه باستقلالية تامة
               </p>
             </div>
           </div>
@@ -477,16 +461,16 @@ export function ReceiptConfigTabs({
               type="button"
               onClick={() => onResetConfig(activeReceiptTab)}
               title="استعادة الإعدادات الافتراضية لهذا الوصل فقط"
-              className="px-2.5 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white rounded-xl text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer border border-stone-700"
+              className="px-2.5 py-1.5 bg-white/10 hover:bg-white/15 text-warm-100 hover:text-white rounded-xl text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer border border-white/15"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-gold-400" />
-              <span>افتراضي هذا الوصل</span>
+              <RotateCcw className="w-3.5 h-3.5 text-gold-300" />
+              <span>افتراضي الوصل</span>
             </button>
           )}
         </div>
 
-        {/* 3 Main Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 bg-stone-950 p-1.5 rounded-xl">
+        {/* 2 Main Tabs */}
+        <div className="grid grid-cols-2 gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isSelected = activeReceiptTab === tab.id;
@@ -495,13 +479,13 @@ export function ReceiptConfigTabs({
                 key={tab.id}
                 type="button"
                 onClick={() => onTabChange && onTabChange(tab.id)}
-                className={`py-2 px-2 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-brand-800 text-white shadow-md font-black ring-1 ring-gold-400/50'
-                    : 'text-stone-400 hover:text-white hover:bg-stone-800/50'
+                    ? 'bg-white text-brand-900 shadow-sm font-black'
+                    : 'text-warm-200/80 hover:text-white hover:bg-white/10'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isSelected ? 'text-gold-400' : 'text-stone-400'} shrink-0`} />
+                <Icon className={`w-4 h-4 ${isSelected ? 'text-brand-800' : 'text-gold-300'} shrink-0`} />
                 <span className="truncate">{tab.label}</span>
               </button>
             );
@@ -865,277 +849,6 @@ export function ReceiptConfigTabs({
               onChange={(e) => onUpdateReservationConfig('policyDisclaimer', e.target.value)}
               className="w-full bg-white border border-stone-300 rounded-xl p-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-800"
             />
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* TAB 3: KITCHEN TICKET CONFIG                             */}
-      {/* ======================================================== */}
-      {activeReceiptTab === 'kitchen' && (
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-warm-200 pb-2.5">
-            <div className="flex items-center gap-2">
-              <ChefHat className="w-4 h-4 text-brand-800" />
-              <h4 className="font-black text-sm text-brand-900">
-                إعدادات بون المعمل والإنتاج (للشيف وقسم التحضير)
-              </h4>
-            </div>
-            <span className="text-[10.5px] font-mono font-bold bg-blue-50 text-blue-900 px-2.5 py-1 rounded-lg border border-blue-300">
-              خاص بالمعمل والخبازين فقط
-            </span>
-          </div>
-
-          {/* 1. Strict Price Hide Toggle */}
-          <div className="bg-rose-50 border border-rose-300 rounded-xl p-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-rose-200/80 text-rose-800 flex items-center justify-center shrink-0">
-                <EyeOff className="w-4 h-4" />
-              </div>
-              <div>
-                <span className="block font-black text-xs text-rose-950">
-                  إخفاء المبالغ والأسعار والعربون تماماً من بون المعمل:
-                </span>
-                <span className="block text-[10.5px] text-rose-800">
-                  (موصى به دائماً): عدم عرض أي أرقام مالية للشيف لمنع تشتيت الانتباه والحفاظ على سرية المبيعات
-                </span>
-              </div>
-            </div>
-
-            <input
-              type="checkbox"
-              checked={kitCfg.hideAllPrices !== false}
-              onChange={(e) => onUpdateKitchenConfig('hideAllPrices', e.target.checked)}
-              className="w-5 h-5 text-rose-700 accent-rose-700 rounded cursor-pointer shrink-0 mr-3"
-            />
-          </div>
-
-          {/* 2. Logo Management (Hidden by default on kitchen tickets to save paper) */}
-          <LogoConfigCard
-            tabTitle="بون المعمل"
-            logoSrc={currentLogo}
-            showLogo={kitCfg.showLogo}
-            logoContrast={kitCfg.logoContrast}
-            logoSize={kitCfg.logoSize}
-            onToggleShowLogo={(val) => onUpdateKitchenConfig('showLogo', val)}
-            onChangeContrast={(val) => onUpdateKitchenConfig('logoContrast', val)}
-            onChangeSize={(val) => onUpdateKitchenConfig('logoSize', val)}
-            onUploadLogo={(base64) => onUpdateLogo && onUpdateLogo(base64)}
-            onResetLogo={() => onUpdateLogo && onUpdateLogo('/logo.png')}
-            onRemoveLogo={() => onUpdateLogo && onUpdateLogo(null)}
-          />
-
-          {/* 3. Custom Labels & Title (Thermal-safe, no broken emoji boxes) */}
-          <CustomLabelsCard
-            ticketTitle={kitCfg.ticketTitle}
-            customerLabel={kitCfg.customerLabel}
-            phoneLabel={kitCfg.phoneLabel}
-            pickupHeaderLabel={kitCfg.pickupHeaderLabel}
-            inscriptionLabel={kitCfg.inscriptionLabel}
-            flavorLabel={kitCfg.flavorLabel}
-            designLabel={kitCfg.designLabel}
-            onChangeField={(field, val) => onUpdateKitchenConfig(field, val)}
-            showPickupAndSpecs={true}
-          />
-
-          {/* 4. Customer Typography (Separated Name & Phone) */}
-          <CustomerTypographyCard
-            customerNameSize={kitCfg.customerNameSize}
-            customerNameBold={kitCfg.customerNameBold}
-            customerPhoneSize={kitCfg.customerPhoneSize}
-            customerPhoneBold={kitCfg.customerPhoneBold}
-            onChangeCustomerNameSize={(val) => onUpdateKitchenConfig('customerNameSize', val)}
-            onToggleCustomerNameBold={(val) => onUpdateKitchenConfig('customerNameBold', val)}
-            onChangeCustomerPhoneSize={(val) => onUpdateKitchenConfig('customerPhoneSize', val)}
-            onToggleCustomerPhoneBold={(val) => onUpdateKitchenConfig('customerPhoneBold', val)}
-          />
-
-          {/* 5. Sliders: Pickup Date Banner & Manual Ticket Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Pickup Date/Time Banner Size */}
-            <div className="bg-warm-50/60 p-3.5 rounded-xl border border-warm-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xs text-stone-800">
-                  حجم خط بانر موعد التسليم للشيف:
-                </span>
-                <span className="font-mono font-black text-brand-900 text-xs bg-white px-2 py-0.5 rounded border border-warm-200">
-                  {kitCfg.pickupBannerSize || 18} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={14}
-                max={28}
-                step={1}
-                value={kitCfg.pickupBannerSize || 18}
-                onChange={(e) => onUpdateKitchenConfig('pickupBannerSize', Number(e.target.value))}
-                className="w-full accent-brand-800 cursor-pointer"
-              />
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[10px] text-stone-500">14px - 28px</span>
-                <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={kitCfg.pickupBannerBold !== false}
-                    onChange={(e) => onUpdateKitchenConfig('pickupBannerBold', e.target.checked)}
-                    className="w-4 h-4 text-brand-800 accent-brand-800 rounded cursor-pointer"
-                  />
-                  <span>عريض جداً للملاحظة السريعة</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Manual Ticket Box Size */}
-            <div className="bg-warm-50/60 p-3.5 rounded-xl border border-warm-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xs text-stone-800">حجم رقم الحجز اليدوي (#104):</span>
-                <span className="font-mono font-black text-brand-900 text-xs bg-white px-2 py-0.5 rounded border border-warm-200">
-                  {kitCfg.manualTicketSize || 24} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={16}
-                max={34}
-                step={1}
-                value={kitCfg.manualTicketSize || 24}
-                onChange={(e) => onUpdateKitchenConfig('manualTicketSize', Number(e.target.value))}
-                className="w-full accent-brand-800 cursor-pointer"
-              />
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[10px] text-stone-500">16px - 34px</span>
-                <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={kitCfg.manualTicketBold !== false}
-                    onChange={(e) => onUpdateKitchenConfig('manualTicketBold', e.target.checked)}
-                    className="w-4 h-4 text-brand-800 accent-brand-800 rounded cursor-pointer"
-                  />
-                  <span>أرقام عريضة للفرز</span>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* 6. Flavors, Dimensions & Inscription Frame */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Specs & Flavors Font Size */}
-            <div className="bg-warm-50/60 p-3.5 rounded-xl border border-warm-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xs text-stone-800">
-                  حجم خط نكهات وحشوات وتفاصيل الكيك:
-                </span>
-                <span className="font-mono font-black text-brand-900 text-xs bg-white px-2 py-0.5 rounded border border-warm-200">
-                  {kitCfg.specsAndNotesSize || 14} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={11}
-                max={22}
-                step={1}
-                value={kitCfg.specsAndNotesSize || 14}
-                onChange={(e) => onUpdateKitchenConfig('specsAndNotesSize', Number(e.target.value))}
-                className="w-full accent-brand-800 cursor-pointer"
-              />
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[10px] text-stone-500">وضوح عالي لمقادير الشيف</span>
-                <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={kitCfg.specsAndNotesBold !== false}
-                    onChange={(e) => onUpdateKitchenConfig('specsAndNotesBold', e.target.checked)}
-                    className="w-4 h-4 text-brand-800 accent-brand-800 rounded cursor-pointer"
-                  />
-                  <span>تباين عريض (Bold)</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Inscription Size & Decorative Frame */}
-            <div className="bg-warm-50/60 p-3.5 rounded-xl border border-warm-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-xs text-stone-800">
-                  حجم خط عبارة الكيك بالكريمة:
-                </span>
-                <span className="font-mono font-black text-brand-900 text-xs bg-white px-2 py-0.5 rounded border border-warm-200">
-                  {kitCfg.inscriptionSize || 18} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={14}
-                max={30}
-                step={1}
-                value={kitCfg.inscriptionSize || 18}
-                onChange={(e) => onUpdateKitchenConfig('inscriptionSize', Number(e.target.value))}
-                className="w-full accent-brand-800 cursor-pointer"
-              />
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={kitCfg.inscriptionBold !== false}
-                    onChange={(e) => onUpdateKitchenConfig('inscriptionBold', e.target.checked)}
-                    className="w-4 h-4 text-brand-800 accent-brand-800 rounded cursor-pointer"
-                  />
-                  <span>خط عريض</span>
-                </label>
-
-                <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-stone-800">
-                  <input
-                    type="checkbox"
-                    checked={kitCfg.decoratedInscriptionFrame !== false}
-                    onChange={(e) => onUpdateKitchenConfig('decoratedInscriptionFrame', e.target.checked)}
-                    className="w-4 h-4 text-brand-800 accent-brand-800 rounded cursor-pointer"
-                  />
-                  <span>إطار مزخرف للعبارة</span>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* 7. Visibility Toggles for Kitchen Specs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <label className="flex items-center gap-1.5 bg-stone-50 p-2.5 rounded-lg border border-stone-200 cursor-pointer text-[11px] font-bold text-stone-700">
-              <input
-                type="checkbox"
-                checked={kitCfg.showWrittenText !== false}
-                onChange={(e) => onUpdateKitchenConfig('showWrittenText', e.target.checked)}
-                className="w-4 h-4 text-brand-800 accent-brand-800 rounded"
-              />
-              <span>عبارة الكريمة</span>
-            </label>
-
-            <label className="flex items-center gap-1.5 bg-stone-50 p-2.5 rounded-lg border border-stone-200 cursor-pointer text-[11px] font-bold text-stone-700">
-              <input
-                type="checkbox"
-                checked={kitCfg.showFlavor !== false}
-                onChange={(e) => onUpdateKitchenConfig('showFlavor', e.target.checked)}
-                className="w-4 h-4 text-brand-800 accent-brand-800 rounded"
-              />
-              <span>النكهة والحشوة</span>
-            </label>
-
-            <label className="flex items-center gap-1.5 bg-stone-50 p-2.5 rounded-lg border border-stone-200 cursor-pointer text-[11px] font-bold text-stone-700">
-              <input
-                type="checkbox"
-                checked={kitCfg.showDesign !== false}
-                onChange={(e) => onUpdateKitchenConfig('showDesign', e.target.checked)}
-                className="w-4 h-4 text-brand-800 accent-brand-800 rounded"
-              />
-              <span>تفاصيل الديكور</span>
-            </label>
-
-            <label className="flex items-center gap-1.5 bg-stone-50 p-2.5 rounded-lg border border-stone-200 cursor-pointer text-[11px] font-bold text-stone-700">
-              <input
-                type="checkbox"
-                checked={kitCfg.showChefNotes !== false}
-                onChange={(e) => onUpdateKitchenConfig('showChefNotes', e.target.checked)}
-                className="w-4 h-4 text-brand-800 accent-brand-800 rounded"
-              />
-              <span>ملاحظات المعمل</span>
-            </label>
           </div>
         </div>
       )}

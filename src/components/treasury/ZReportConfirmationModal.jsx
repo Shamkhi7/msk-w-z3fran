@@ -157,7 +157,7 @@ export function ZReportConfirmationModal({ isOpen, onClose }) {
                     {backupDownloaded
                       ? 'تم تنزيل ملف قاعدة البيانات كاملاً على هذا الجهاز لحماية سجلاتك المالية'
                       : lastBackupAt
-                      ? `آخر حفظ احتياطي: ${new Date(lastBackupAt).toLocaleDateString('ar-IQ')} (${new Date(lastBackupAt).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })})`
+                      ? `آخر حفظ احتياطي: ${new Date(lastBackupAt).toLocaleDateString('ar-IQ-u-nu-latn')} (${new Date(lastBackupAt).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })})`
                       : 'يُنصح بشدة بتحميل نسخة احتياطية من البيانات عند إغلاق اليومية لحماية الحسابات من أي عطل'}
                   </div>
                 </div>

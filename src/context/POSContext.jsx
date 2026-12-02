@@ -405,7 +405,7 @@ export function POSProvider({ children }) {
           shiftIcon: isMorning ? '☀️' : '🌙',
           shiftName: isMorning ? 'الوردية الصباحية' : 'الوردية المسائية',
           message: `تم تحويل وردية العمل تلقائياً إلى (${isMorning ? 'الوردية الصباحية ☀️' : 'الوردية المسائية 🌙'}) وفقاً للتوقيت المحلي`,
-          time: new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          time: new Date().toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true }),
         };
 
         setShiftNotice(noticeData);
@@ -1156,9 +1156,7 @@ export function POSProvider({ children }) {
     }
 
     playSound('success');
-    if (printOption === 'kitchen') {
-      triggerPrint('kitchen_ticket', newReservation);
-    } else if (printOption === 'reservation' || printOption === 'customer') {
+    if (printOption === 'reservation' || printOption === 'customer') {
       triggerPrint('reservation', newReservation);
     }
     return newReservation;
@@ -1967,19 +1965,90 @@ export function POSProvider({ children }) {
       itemizedItems: itemized,
     };
 
-    setZReportsHistory((prev) => [zReport, ...prev]);
-    setShiftHistory((prev) => [shiftRecord, ...prev]);
+    const nextZReportsHistory = [zReport, ...zReportsHistory];
+    const nextShiftHistory = [shiftRecord, ...shiftHistory];
+
+    setZReportsHistory(nextZReportsHistory);
+    setShiftHistory(nextShiftHistory);
 
     // Automatically trigger printing of the Daily Z-Report
     triggerPrint('zreport', zReport);
 
     // Reset today's active session
     const newSessionId = 'SESSION-' + Date.now();
-    setCurrentSession({
+    const nextSession = {
       sessionId: newSessionId,
       openedAt: new Date().toISOString(),
       closedAt: null,
-    });
+    };
+    setCurrentSession(nextSession);
+
+    // Automatic Crash-Proof JSON Backup on every Z-Report close
+    try {
+      const backupNow = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const localDatePart = `${backupNow.getFullYear()}-${pad(backupNow.getMonth() + 1)}-${pad(backupNow.getDate())}`;
+      const localTimePart = `${pad(backupNow.getHours())}-${pad(backupNow.getMinutes())}`;
+      const autoFileName = `Meska_Zafran_ZBackup_${localDatePart}_${localTimePart}.json`;
+      const autoBackupPayload = {
+        version: '1.3',
+        exportedAt: closingTime,
+        autoBackupReason: `Z-Report ${zReport.reportNo}`,
+        storeSettings,
+        categories: cleanCategories,
+        products,
+        salesHistory,
+        salesReturns,
+        reservations,
+        expenses,
+        customersDirectory: customersDirectory || [],
+        lastBackupAt: closingTime,
+        zReportsHistory: nextZReportsHistory,
+        shiftHistory: nextShiftHistory,
+        userRole,
+        activeCashier,
+        currentSession: nextSession,
+        productMovementResetAt,
+        multiCarts: carts,
+        activeShiftType,
+      };
+      setLastBackupAt(closingTime);
+
+      if (
+        typeof window !== 'undefined' &&
+        window.electronAPI &&
+        typeof window.electronAPI.saveAutoBackup === 'function'
+      ) {
+        window.electronAPI
+          .saveAutoBackup(autoBackupPayload, autoFileName)
+          .then((res) => {
+            if (res && res.success) {
+              showToast('تم إغلاق اليومية وحفظ نسخة احتياطية تلقائية في مجلد المستندات ✓', 'success');
+            }
+          })
+          .catch((err) => console.warn('Auto backup failed:', err));
+      } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        // Web mode: trigger non-blocking automatic backup download slightly after Z-Report preview opens
+        setTimeout(() => {
+          try {
+            const blob = new Blob([JSON.stringify(autoBackupPayload, null, 2)], {
+              type: 'application/json',
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = autoFileName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            showToast('تم إغلاق اليومية وتنزيل نسخة احتياطية تلقائية ✓', 'success');
+          } catch (e) {
+            console.warn('Web auto backup download skipped:', e);
+          }
+        }, 450);
+      }
+    } catch (backupErr) {
+      console.warn('Auto backup preparation failed:', backupErr);
+    }
 
     playSound('success');
     return zReport;

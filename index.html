@@ -8,15 +8,22 @@
     <!-- Google Fonts for Luxury Arabic Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#FAF8F5] text-stone-800 font-arabic antialiased select-none overflow-x-hidden">
     <div id="root"></div>
     <script>
+      // Restore saved theme immediately before paint to prevent flicker
+      try {
+        if (localStorage.getItem('mz_pos_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+
       window.addEventListener('error', function(e) {
         var root = document.getElementById('root');
         if (root && (!root.innerHTML || root.innerHTML.trim() === '')) {
-          root.innerHTML = '<div style="direction:rtl;padding:30px;font-family:Cairo,sans-serif;text-align:center;background:#FAF8F5;min-height:100vh;display:flex;align-items:center;justify-content:center"><div style="background:#fff;padding:30px;border-radius:20px;border:2px solid #fda4af;max-width:500px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.1)"><h2 style="color:#881337;font-weight:900;margin-bottom:10px">تنبيه أثناء تشغيل النظام</h2><p style="color:#57534e;font-size:13px;margin-bottom:15px">تم التقاط استثناء برمجي: ' + (e.message || 'خطأ غير معروف') + '</p><div style="display:flex;gap:10px;justify-content:center"><button onclick="location.reload()" style="background:#881337;color:#fff;border:none;padding:10px 20px;border-radius:10px;cursor:pointer;font-weight:bold">إعادة تحميل</button><button onclick="localStorage.removeItem(\'mz_multi_carts\');localStorage.removeItem(\'mz_active_cart\');location.reload()" style="background:#f5f5f4;color:#292524;border:1px solid #d6d3d1;padding:10px 20px;border-radius:10px;cursor:pointer;font-weight:bold">إصلاح الذاكرة</button></div></div></div>';
+          root.innerHTML = '<div style="direction:rtl;padding:30px;font-family:\'IBM Plex Sans Arabic\',Cairo,sans-serif;text-align:center;background:#FAF8F5;min-height:100vh;display:flex;align-items:center;justify-content:center"><div style="background:#fff;padding:32px;border-radius:24px;border:1px solid #f7c3cb;max-width:480px;box-shadow:0 20px 40px -12px rgba(56,0,14,0.16)"><h2 style="color:#800020;font-weight:900;margin-bottom:10px;font-size:18px">تنبيه أثناء تشغيل النظام</h2><p style="color:#57534e;font-size:13px;margin-bottom:20px">تم التقاط استثناء برمجي: ' + (e.message || 'خطأ غير معروف') + '</p><div style="display:flex;gap:10px;justify-content:center"><button onclick="location.reload()" style="background:#800020;color:#fff;border:none;padding:10px 22px;border-radius:12px;cursor:pointer;font-weight:700">إعادة تحميل</button><button onclick="localStorage.removeItem(\'mz_multi_carts\');localStorage.removeItem(\'mz_active_cart\');location.reload()" style="background:#f9f5eb;color:#292524;border:1px solid #ede2c4;padding:10px 22px;border-radius:12px;cursor:pointer;font-weight:700">إصلاح الذاكرة</button></div></div></div>';
         }
       });
     </script>

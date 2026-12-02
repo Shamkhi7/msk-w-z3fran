@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   CreditCard,
@@ -250,58 +251,70 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in select-none">
-      <div className="bg-[#FAF8F5] border border-stone-300 rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col max-h-[95vh]">
-        {/* Modal Header */}
-        <div className="bg-brand-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Calculator className="w-5 h-5 text-gold-400" />
-            <h3 className="font-bold text-base sm:text-lg">معاينة وصل الفاتورة وتعديل الدفع</h3>
-            <span className="bg-brand-950 text-gold-300 text-[10px] sm:text-xs font-mono font-bold px-2 py-0.5 rounded-full border border-gold-500/30">
-              80mm Roll (72.1 مم)
-            </span>
-            <span
-              className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 ${
-                activeShiftType === 'صباحي'
-                  ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40'
-                  : 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40'
-              }`}
-            >
-              <span>{activeShiftType === 'صباحي' ? '☀️ صباحي' : '🌙 مسائي'}</span>
-              {isSingleInvoiceShiftOverride && (
-                <span className="bg-amber-400 text-amber-950 px-1 py-0.2 text-[9px] rounded-xs font-black shadow-2xs">
-                  مؤقت ⚡
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in select-none font-arabic"
+      dir="rtl"
+    >
+      <div className="bg-[#FAF8F5] border border-warm-300/70 rounded-3xl shadow-elevated max-w-5xl w-full overflow-hidden flex flex-col max-h-[94vh] animate-scale-up">
+        {/* Luxury Modal Header */}
+        <div className="bg-gradient-to-l from-brand-900 via-brand-800 to-brand-800 text-white px-5 py-4 flex items-center justify-between shrink-0 border-b border-gold-400/25">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="w-9 h-9 rounded-xl bg-white/10 border border-gold-400/35 flex items-center justify-center shrink-0">
+              <Calculator className="w-5 h-5 text-gold-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-black text-base tracking-tight">معاينة الوصل وتأكيد الدفع</h3>
+                <span className="bg-black/30 text-gold-200 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-gold-400/30">
+                  80mm • 72.1mm
                 </span>
-              )}
-            </span>
+                <span
+                  className={`text-[10.5px] px-2.5 py-0.5 rounded-full font-bold inline-flex items-center gap-1 ${
+                    activeShiftType === 'صباحي'
+                      ? 'bg-amber-400/20 text-amber-200 border border-amber-400/35'
+                      : 'bg-indigo-400/20 text-indigo-200 border border-indigo-400/35'
+                  }`}
+                >
+                  <span>الشفت {activeShiftType}</span>
+                  {isSingleInvoiceShiftOverride && (
+                    <span className="bg-gold-400 text-brand-950 px-1.5 py-0.2 text-[9px] rounded-full font-black">
+                      مؤقت
+                    </span>
+                  )}
+                </span>
+              </div>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-warm-200 hover:text-white p-1.5 rounded-lg hover:bg-brand-900/50 transition-colors cursor-pointer"
+            className="text-warm-200/80 hover:text-white p-2 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
             title="إغلاق النافذة (Esc)"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Modal Body: 2-Column Responsive Layout */}
+        {/* Modal Body: Split Studio Layout */}
         <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-12 gap-4 p-4 min-h-0">
-          {/* Column 1: Live Thermal Receipt Preview Box */}
-          <div className="md:col-span-5 hidden md:flex flex-col overflow-hidden bg-stone-100 rounded-2xl border border-stone-300">
-            <div className="bg-stone-200/90 px-3.5 py-2 border-b border-stone-300 text-xs font-black text-stone-700 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-1.5">
+          {/* Column 1: Realistic Thermal Paper Studio Preview */}
+          <div className="md:col-span-5 hidden md:flex flex-col overflow-hidden bg-stone-200/75 rounded-2xl border border-warm-300/80">
+            <div className="bg-white/90 px-4 py-2.5 border-b border-warm-200 text-xs font-black text-stone-800 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
                 <Printer className="w-4 h-4 text-brand-800" />
-                <span>معاينة الوصل المباشرة</span>
+                <span>معاينة حية للوصل</span>
               </div>
-              <span className="text-[10px] font-mono text-stone-600 bg-white px-2 py-0.5 rounded border border-stone-300">
-                عرض الورق 80mm
+              <span className="text-[10px] font-mono font-bold text-stone-500 bg-warm-50 px-2 py-0.5 rounded-lg border border-warm-200">
+                حراري 80mm
               </span>
             </div>
 
-            <div className="p-3 overflow-y-auto flex-1 bg-stone-200 flex justify-center items-start shadow-inner">
+            <div className="p-4 overflow-y-auto flex-1 flex justify-center items-start">
               <div
-                className="bg-white shadow-xl rounded-xs border border-stone-300 p-2 min-w-[72.1mm] max-w-[72.1mm]"
+                className="light-scope bg-white shadow-elevated rounded-sm border border-stone-200 p-2 min-w-[72.1mm] max-w-[72.1mm]"
                 style={{ width: '72.1mm' }}
               >
                 <SalesReceipt sale={liveDraftSale} storeSettings={storeSettings} />
@@ -309,46 +322,47 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
             </div>
           </div>
 
-          {/* Column 2: Editable Payment Options Form */}
+          {/* Column 2: Payment Controls Studio */}
           <form
             onSubmit={handleSubmit}
-            className="md:col-span-7 flex flex-col overflow-y-auto space-y-3.5 pr-1"
+            className="md:col-span-7 flex flex-col overflow-y-auto space-y-3.5 pl-1"
           >
-            {/* Net Amount Banner */}
-            <div className="bg-white p-3 rounded-2xl border-2 border-brand-800/30 text-center space-y-1 shadow-xs shrink-0">
-              <div className="text-xs font-bold text-stone-500">المبلغ الإجمالي المطلوب للدفع:</div>
-              <div className="text-3xl font-mono font-black text-brand-900">
+            {/* Hero Net Amount Card */}
+            <div className="bg-white p-4 rounded-2xl border border-warm-200 shadow-card text-center space-y-1.5 shrink-0 relative overflow-hidden">
+              <span className="absolute top-0 inset-x-0 h-1 bg-gradient-to-l from-gold-400 via-brand-800 to-gold-400" />
+              <div className="text-xs font-bold text-stone-500">المبلغ الإجمالي المطلوب</div>
+              <div className="text-3xl sm:text-4xl font-mono font-black text-brand-800 tracking-tight">
                 {netTotal.toLocaleString()}{' '}
-                <span className="text-sm font-sans font-normal text-stone-600">
+                <span className="text-sm font-arabic font-semibold text-stone-500">
                   {storeSettings.currency}
                 </span>
               </div>
               <div className="flex items-center justify-center gap-2 text-xs flex-wrap">
-                <span className="text-stone-600">
-                  المواد: <strong>{itemsNet.toLocaleString()}</strong>
+                <span className="text-stone-600 bg-warm-50 px-2.5 py-0.5 rounded-full border border-warm-200">
+                  المواد: <strong className="font-mono text-stone-900">{itemsNet.toLocaleString()}</strong>
                 </span>
                 {numDeliveryFee > 0 && (
-                  <span className="text-amber-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-bold">
-                    + توصيل: {numDeliveryFee.toLocaleString()}
+                  <span className="text-amber-900 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 font-bold">
+                    + توصيل {numDeliveryFee.toLocaleString()}
                   </span>
                 )}
                 {numOrderDiscount > 0 && (
-                  <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 font-bold">
-                    - خصم: {numOrderDiscount.toLocaleString()}
+                  <span className="text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 font-bold">
+                    - خصم {numOrderDiscount.toLocaleString()}
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-stone-600 italic">
+              <div className="text-[11px] text-stone-500 font-medium pt-0.5">
                 {numberToArabicWords(netTotal, storeSettings.currency === 'د.ع' ? 'دينار عراقي' : storeSettings.currency)}
               </div>
             </div>
 
-            {/* Payment Method Selector */}
+            {/* Payment Method Segmented Cards */}
             <div className="shrink-0">
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                طريقة استلام المبلغ:
+              <label className="block text-xs font-bold text-stone-700 mb-2">
+                طريقة الدفع
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {[
                   { id: 'نقداً', label: 'نقداً (كاش)', icon: Banknote },
                   { id: 'بطاقة إلكترونية', label: 'بطاقة / شبكة', icon: CreditCard },
@@ -366,13 +380,13 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                           setAmountReceived(String(netTotal));
                         }
                       }}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                      className={`py-2.5 px-3 rounded-2xl border text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] ${
                         isSelected
-                          ? 'bg-brand-800 text-white border-brand-900 shadow-sm'
-                          : 'bg-white text-stone-700 border-stone-200 hover:bg-warm-100'
+                          ? 'bg-brand-800 text-white border-brand-900 shadow-card-hover'
+                          : 'bg-white text-stone-700 border-warm-200 hover:border-brand-300 hover:bg-warm-50'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 ${isSelected ? 'text-gold-400' : 'text-stone-500'}`} />
+                      <Icon className={`w-4 h-4 ${isSelected ? 'text-gold-300' : 'text-stone-500'}`} />
                       <span>{m.label}</span>
                     </button>
                   );
@@ -380,14 +394,13 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
               </div>
             </div>
 
-            {/* Delivery Fee & Invoice Discount Row */}
+            {/* Delivery Fee & Invoice Discount Side-by-Side */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
-              {/* Delivery Fee Option */}
-              <div className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-300/80 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1 font-bold text-amber-950">
-                    <Truck className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    <span>أجور التوصيل (للسائق):</span>
+              <div className="bg-white p-3 rounded-2xl border border-warm-200 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                    <Truck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>أجور التوصيل</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <input
@@ -398,9 +411,9 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                       value={deliveryFee || ''}
                       onChange={(e) => handleDeliveryFeeChange(e.target.value)}
                       onFocus={(e) => e.target.select()}
-                      className="w-20 text-center font-mono font-bold text-xs bg-white border border-amber-300 rounded-lg py-1 px-1 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="w-20 text-center font-mono font-bold text-xs bg-warm-50 border border-warm-300 rounded-xl py-1 px-1.5 focus:bg-white focus:outline-none focus:border-amber-500"
                     />
-                    <span className="text-[10px] text-amber-900 font-bold">{storeSettings.currency}</span>
+                    <span className="text-[10px] text-stone-500 font-bold">{storeSettings.currency}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-wrap">
@@ -409,10 +422,10 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                       key={amt}
                       type="button"
                       onClick={() => handleDeliveryFeeChange(amt)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold cursor-pointer transition-colors ${
                         numDeliveryFee === amt
-                          ? 'bg-amber-700 text-white'
-                          : 'bg-white text-stone-700 border border-stone-300 hover:bg-amber-100'
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-warm-50 text-stone-600 border border-warm-200 hover:bg-amber-50'
                       }`}
                     >
                       {amt === 0 ? 'بدون' : `+${amt.toLocaleString()}`}
@@ -421,12 +434,11 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                 </div>
               </div>
 
-              {/* Extra Invoice Discount */}
-              <div className="bg-rose-50/70 p-2.5 rounded-xl border border-rose-300/80 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1 font-bold text-rose-950">
-                    <Percent className="w-3.5 h-3.5 text-rose-700 shrink-0" />
-                    <span>خصم إضافي على الفاتورة:</span>
+              <div className="bg-white p-3 rounded-2xl border border-warm-200 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                    <Percent className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>خصم إضافي</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <input
@@ -437,9 +449,9 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                       value={orderDiscount}
                       onChange={(e) => handleOrderDiscountChange(e.target.value)}
                       onFocus={(e) => e.target.select()}
-                      className="w-20 text-center font-mono font-bold text-xs bg-white border border-rose-300 rounded-lg py-1 px-1 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                      className="w-20 text-center font-mono font-bold text-xs bg-warm-50 border border-warm-300 rounded-xl py-1 px-1.5 focus:bg-white focus:outline-none focus:border-rose-500 text-rose-700"
                     />
-                    <span className="text-[10px] text-rose-900 font-bold">{storeSettings.currency}</span>
+                    <span className="text-[10px] text-stone-500 font-bold">{storeSettings.currency}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-wrap">
@@ -448,10 +460,10 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                       key={amt}
                       type="button"
                       onClick={() => handleOrderDiscountChange(amt)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold cursor-pointer transition-colors ${
                         numOrderDiscount === amt
                           ? 'bg-rose-700 text-white'
-                          : 'bg-white text-stone-700 border border-stone-300 hover:bg-rose-100'
+                          : 'bg-warm-50 text-stone-600 border border-warm-200 hover:bg-rose-50'
                       }`}
                     >
                       {amt === 0 ? 'بدون' : `-${amt.toLocaleString()}`}
@@ -461,12 +473,12 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
               </div>
             </div>
 
-            {/* Cash Received & Change Due Box */}
+            {/* Cash Received & Change Calculator */}
             {paymentMethod === 'نقداً' && (
-              <div className="space-y-2.5 bg-warm-100/50 p-3 rounded-2xl border border-warm-200 shrink-0">
-                <div className="flex items-center justify-between">
+              <div className="space-y-3 bg-white p-3.5 rounded-2xl border border-warm-200 shadow-2xs shrink-0">
+                <div className="flex items-center justify-between gap-3">
                   <label className="text-xs font-bold text-stone-700">
-                    المبلغ المستلم من الزبون ({storeSettings.currency}):
+                    المبلغ المستلم ({storeSettings.currency}):
                   </label>
                   <input
                     type="number"
@@ -474,31 +486,29 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                     onChange={(e) => setAmountReceived(e.target.value)}
                     step="250"
                     min="0"
-                    className={`w-36 bg-white border-2 rounded-xl px-2.5 py-1.5 text-lg font-mono font-black text-center focus:outline-none ${
+                    className={`w-40 bg-warm-50 border-2 rounded-xl px-3 py-1.5 text-lg font-mono font-black text-center focus:bg-white focus:outline-none transition-colors ${
                       isShortage
                         ? 'border-rose-500 text-rose-700'
-                        : 'border-stone-300 focus:border-brand-800 text-stone-900'
+                        : 'border-warm-300 focus:border-brand-700 text-stone-900'
                     }`}
                   />
                 </div>
 
-                {/* Quick Cash Chips */}
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   {quickCashOptions.map((opt, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => handleQuickCash(opt.val)}
-                      className="py-1 px-1 bg-white hover:bg-brand-50 border border-stone-300 hover:border-brand-700 rounded-lg text-[10.5px] font-mono font-bold text-stone-800 transition-colors text-center cursor-pointer"
+                      className="py-1.5 px-1 bg-warm-50 hover:bg-brand-50 border border-warm-200 hover:border-brand-400 rounded-xl text-[10.5px] font-mono font-bold text-stone-800 transition-colors text-center cursor-pointer active:scale-95"
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
 
-                {/* Change Due Display */}
-                <div className="pt-2 border-t border-stone-200 flex items-center justify-between">
-                  <span className="font-bold text-xs text-stone-800">الباقي للزبون (Change Due):</span>
+                <div className="pt-2.5 border-t border-warm-100 flex items-center justify-between">
+                  <span className="font-bold text-xs text-stone-600">الباقي للزبون</span>
                   <div
                     className={`text-lg font-mono font-black ${
                       isShortage
@@ -516,16 +526,15 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
               </div>
             )}
 
-            {/* Customer Profile & Auto-complete Section */}
-            <div className="space-y-2 bg-stone-50/70 p-3 rounded-2xl border border-stone-200 shrink-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 relative">
-                {/* Customer Name */}
+            {/* Customer Profile & Notes */}
+            <div className="space-y-2.5 bg-white p-3.5 rounded-2xl border border-warm-200 shadow-2xs shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 relative">
                 <div className="relative">
-                  <label className="block text-[11px] font-bold text-stone-700 mb-1">
-                    اسم الزبون:
+                  <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                    اسم الزبون
                   </label>
                   <div className="relative">
-                    <User className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                    <User className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" />
                     <input
                       type="text"
                       value={customerName}
@@ -535,18 +544,17 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                         setShowCustomerDropdown(true);
                       }}
                       placeholder="زبون عام / اسم الشخص"
-                      className="w-full bg-white border border-stone-300 rounded-xl pr-8 pl-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-brand-800"
+                      className="w-full bg-warm-50 border border-warm-200 rounded-xl pr-9 pl-3 py-2 text-xs font-semibold focus:bg-white focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15"
                     />
                   </div>
                 </div>
 
-                {/* Customer Phone */}
                 <div className="relative">
-                  <label className="block text-[11px] font-bold text-stone-700 mb-1">
-                    رقم الهاتف:
+                  <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                    رقم الهاتف
                   </label>
                   <div className="relative">
-                    <Phone className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                    <Phone className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" />
                     <input
                       type="tel"
                       value={customerPhone}
@@ -556,34 +564,33 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                         setShowCustomerDropdown(true);
                       }}
                       placeholder="0770 000 0000"
-                      className="w-full bg-white border border-stone-300 rounded-xl pr-8 pl-2.5 py-1.5 text-xs font-mono font-semibold focus:outline-none focus:ring-1 focus:ring-brand-800"
+                      className="w-full bg-warm-50 border border-warm-200 rounded-xl pr-9 pl-3 py-2 text-xs font-mono font-semibold focus:bg-white focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15"
                     />
                   </div>
                 </div>
 
-                {/* Auto-complete Dropdown */}
                 {showCustomerDropdown && matchedCustomers.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-white border-2 border-brand-800/40 rounded-xl shadow-xl overflow-hidden animate-fade-in">
-                    <div className="p-1.5 bg-brand-900 text-white text-[10px] font-bold flex justify-between items-center">
-                      <span>زبائن مسجلون في السجل:</span>
+                  <div className="absolute top-full left-0 right-0 z-30 mt-1.5 bg-white border border-brand-300 rounded-2xl shadow-elevated overflow-hidden animate-fade-in">
+                    <div className="px-3 py-2 bg-brand-900 text-white text-[10.5px] font-bold flex justify-between items-center">
+                      <span>زبائن مسجلون في السجل</span>
                       <button
                         type="button"
                         onClick={() => setShowCustomerDropdown(false)}
-                        className="text-warm-200 hover:text-white"
+                        className="text-warm-200 hover:text-white cursor-pointer"
                       >
-                        إغلاق ✕
+                        إغلاق
                       </button>
                     </div>
-                    <div className="divide-y divide-stone-100 max-h-40 overflow-y-auto">
+                    <div className="divide-y divide-warm-100 max-h-40 overflow-y-auto">
                       {matchedCustomers.map((cust) => (
                         <div
                           key={cust.id}
                           onClick={() => handleSelectCustomer(cust)}
-                          className="p-2 px-3 hover:bg-amber-50 flex items-center justify-between cursor-pointer transition-colors"
+                          className="p-2.5 px-3 hover:bg-warm-50 flex items-center justify-between cursor-pointer transition-colors"
                         >
                           <div>
                             <div className="flex items-center gap-1.5 font-bold text-xs text-stone-900">
-                              {cust.isVip && <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />}
+                              {cust.isVip && <Star className="w-3.5 h-3.5 text-gold-500 fill-current" />}
                               <span>{cust.name}</span>
                               {cust.phone && (
                                 <span className="font-mono text-[11px] text-stone-500 font-normal">
@@ -592,13 +599,11 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                               )}
                             </div>
                             {cust.notes && (
-                              <div className="text-[10px] text-amber-800 italic mt-0.5">
-                                {cust.notes}
-                              </div>
+                              <div className="text-[10.5px] text-amber-800 mt-0.5">{cust.notes}</div>
                             )}
                           </div>
                           {isManager && (
-                            <div className="text-right text-[10px] text-emerald-800 font-mono font-bold">
+                            <div className="text-right text-[10.5px] text-emerald-700 font-mono font-bold">
                               {(cust.totalSpent || 0).toLocaleString()} {storeSettings.currency}
                             </div>
                           )}
@@ -609,64 +614,59 @@ export function PaymentModal({ isOpen, onClose, onFastSuccess }) {
                 )}
               </div>
 
-              {/* Invoice Notes */}
-              <div>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="ملاحظات الفاتورة (اختياري)..."
-                  className="w-full bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-brand-800"
-                />
-              </div>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="ملاحظات إضافية على الفاتورة (اختياري)..."
+                className="w-full bg-warm-50 border border-warm-200 rounded-xl px-3 py-2 text-xs font-semibold focus:bg-white focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15"
+              />
             </div>
           </form>
         </div>
 
-        {/* Modal Bottom Footer Actions */}
-        <div className="p-3.5 bg-white border-t border-stone-300 flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
-          {/* 1. Confirmation: Pay and Print Receipt (Primary) */}
+        {/* Modal Bottom Footer */}
+        <div className="px-5 py-3.5 bg-white border-t border-warm-200 flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
           <button
             type="button"
             disabled={isShortage}
             onClick={handleSubmit}
-            title="تأكيد الدفع وطباعة الوصل على الطابعة الحرارية مباشرة (F4 / Enter)"
-            className={`flex-1 font-black py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] ${
+            title="تأكيد الدفع وطباعة الوصل مباشرة (F4 / Enter)"
+            className={`flex-1 w-full sm:w-auto font-black py-3 px-5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] ${
               isShortage
-                ? 'bg-stone-300 text-stone-500 cursor-not-allowed'
-                : 'bg-brand-800 hover:bg-brand-900 text-white shadow-brand-900/30 hover:shadow-lg cursor-pointer border border-gold-500/30'
+                ? 'bg-warm-200 text-stone-400 cursor-not-allowed'
+                : 'bg-gradient-to-b from-brand-700 to-brand-900 hover:brightness-110 text-white shadow-md shadow-brand-950/25 border border-gold-400/30 cursor-pointer'
             }`}
           >
-            <Printer className="w-4 h-4 text-gold-400 shrink-0" />
+            <Printer className="w-4 h-4 text-gold-300 shrink-0" />
             <span>طباعة الوصل وتأكيد البيع</span>
           </button>
 
-          {/* 2. Secondary: Pay Without Printing */}
           <button
             type="button"
             disabled={isShortage}
             onClick={handleNoPrintCheckout}
-            title="تسجيل البيع في اليومية بدون إرسال أمر طباعة (Shift+Enter)"
-            className={`font-black py-3 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-[0.99] ${
+            title="تسجيل البيع بدون طباعة (Shift+Enter)"
+            className={`w-full sm:w-auto font-black py-3 px-5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.99] ${
               isShortage
-                ? 'bg-stone-300 text-stone-500 cursor-not-allowed'
-                : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-900/30 hover:shadow-lg cursor-pointer border border-emerald-600/50'
+                ? 'bg-warm-200 text-stone-400 cursor-not-allowed'
+                : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md shadow-emerald-900/20 cursor-pointer'
             }`}
           >
             <Zap className="w-4 h-4 text-emerald-200 shrink-0" />
             <span>دفع بدون طباعة (Shift+↵)</span>
           </button>
 
-          {/* 3. Cancel / Close */}
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-3 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl transition-colors text-xs sm:text-sm cursor-pointer"
+            className="w-full sm:w-auto px-5 py-3 bg-warm-100 hover:bg-warm-200 text-stone-700 font-bold rounded-2xl transition-colors text-xs sm:text-sm cursor-pointer"
           >
             إلغاء
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

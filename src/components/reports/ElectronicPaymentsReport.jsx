@@ -60,7 +60,7 @@ export function ElectronicPaymentsReport() {
 
   // Period Label
   const periodLabel = useMemo(() => {
-    const todayStr = new Date().toLocaleDateString('ar-IQ');
+    const todayStr = new Date().toLocaleDateString('ar-IQ-u-nu-latn');
     switch (periodPreset) {
       case 'today':
         return `اليوم (${todayStr})`;
@@ -430,8 +430,8 @@ export function ElectronicPaymentsReport() {
                       {sale.receiptNo}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-stone-600 whitespace-nowrap">
-                      {new Date(sale.date).toLocaleDateString('ar-IQ')} -{' '}
-                      {new Date(sale.date).toLocaleTimeString('ar-IQ', {
+                      {new Date(sale.date).toLocaleDateString('ar-IQ-u-nu-latn')} -{' '}
+                      {new Date(sale.date).toLocaleTimeString('ar-IQ-u-nu-latn', {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}

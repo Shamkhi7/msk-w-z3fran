@@ -461,9 +461,7 @@ export function ReservationFormModal({ isOpen, onClose, initialData = null }) {
 
     if (initialData) {
       savedReservation = updateReservation(initialData.id, payload);
-      if (printOption === 'kitchen') {
-        triggerPrint('kitchen_ticket', savedReservation);
-      } else if (printOption === 'customer' || printOption === 'reservation') {
+      if (printOption === 'customer' || printOption === 'reservation') {
         triggerPrint('reservation', savedReservation);
       }
     } else {
@@ -1459,7 +1457,7 @@ export function ReservationFormModal({ isOpen, onClose, initialData = null }) {
                 <span>خيارات الحفظ والإرسال والطباعة الفورية (حراري 72.1mm):</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {/* 1. Primary Highlight: Save + Send Receipt Image to Staff Group */}
                 <button
                   type="button"
@@ -1482,18 +1480,7 @@ export function ReservationFormModal({ isOpen, onClose, initialData = null }) {
                   <span>حفظ + وصل الزبون 🧾</span>
                 </button>
 
-                {/* 3. Kitchen Ticket Only */}
-                <button
-                  type="button"
-                  onClick={() => doSubmit('kitchen')}
-                  className="bg-amber-700 hover:bg-amber-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                  title="حفظ وطباعة بون المعمل فقط (للشيف بدون أسعار)"
-                >
-                  <Printer className="w-4 h-4 text-amber-200 shrink-0" />
-                  <span>بون المعمل فقط 👨‍🍳</span>
-                </button>
-
-                {/* 4. Save Without Printing */}
+                {/* 3. Save Without Printing */}
                 <button
                   type="button"
                   onClick={() => doSubmit('none')}
@@ -1559,7 +1546,7 @@ export function ReservationFormModal({ isOpen, onClose, initialData = null }) {
           }}
           reservation={imageModalReservation}
           storeSettings={storeSettings}
-          initialType="kitchen"
+          initialType="reservation"
         />
       )}
     </>

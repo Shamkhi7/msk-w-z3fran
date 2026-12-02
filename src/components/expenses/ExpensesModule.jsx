@@ -1,18 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useDeferredValue, useCallback, startTransition } from 'react';
 import {
   Receipt,
   Plus,
   Search,
   Calendar,
-  Filter,
   Printer,
   Edit,
   Trash2,
-  FileSpreadsheet,
   Lock,
   RotateCcw,
   Sliders,
   FolderPlus,
+  ChevronDown,
+  ArrowUp,
 } from 'lucide-react';
 import { usePOS } from '../../context/POSContext';
 import { ExpenseFormModal } from './ExpenseFormModal';
@@ -20,6 +20,125 @@ import { UndoExpenseModal } from './UndoExpenseModal';
 import { ManagerPinModal } from '../treasury/ManagerPinModal';
 import { ManagePresetExpensesModal } from './ManagePresetExpensesModal';
 import { ManageExpenseCategoriesModal } from './ManageExpenseCategoriesModal';
+
+const PAGE_SIZE = 30;
+
+// Cached Intl formatters (dramatically faster than calling toLocaleDateString per row)
+const arDateFormatter = new Intl.DateTimeFormat('ar-IQ-u-nu-latn');
+const arTimeFormatter = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function getIsoDatePrefix(dateValue) {
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// Memoized row so clicking "Load More (+30)" never re-renders already mounted rows
+const ExpenseRow = React.memo(function ExpenseRow({
+  exp,
+  currency,
+  isManager,
+  isCurrentSession,
+  onPrint,
+  onEdit,
+  onDelete,
+  onUndo,
+}) {
+  const dateObj = new Date(exp.date);
+  const isValidDate = !Number.isNaN(dateObj.getTime());
+
+  return (
+    <tr className="hover:bg-warm-50/70 transition-colors">
+      <td className="py-3.5 px-4 font-mono font-black text-brand-900 whitespace-nowrap">
+        {exp.voucherNo}
+      </td>
+      <td className="py-3.5 px-4 whitespace-nowrap text-stone-600 font-mono">
+        {isValidDate ? arDateFormatter.format(dateObj) : '—'}{' '}
+        {isValidDate && (
+          <span className="text-[10.5px] text-stone-400 mr-1">
+            {arTimeFormatter.format(dateObj)}
+          </span>
+        )}
+      </td>
+      <td className="py-3.5 px-4 whitespace-nowrap">
+        <span
+          className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold inline-flex items-center ${
+            exp.shiftType === 'مسائي'
+              ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+              : 'bg-amber-50 text-amber-800 border border-amber-200'
+          }`}
+        >
+          {exp.shiftType === 'مسائي' ? 'مسائي' : 'صباحي'}
+        </span>
+      </td>
+      <td className="py-3.5 px-4 whitespace-nowrap font-mono font-black text-rose-700 text-sm">
+        {Number(exp.amount).toLocaleString()} {currency}
+      </td>
+      <td className="py-3.5 px-4 whitespace-nowrap">
+        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-warm-50 text-stone-700 border border-warm-200">
+          {exp.category}
+        </span>
+      </td>
+      <td className="py-3.5 px-4 text-stone-700 max-w-xs truncate font-medium" title={exp.description}>
+        {exp.description}
+      </td>
+      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+        <div className="flex items-center justify-center gap-1.5">
+          <button
+            onClick={() => onPrint(exp)}
+            title="طباعة سند صرف حراري"
+            className="p-1.5 text-stone-500 hover:text-brand-800 hover:bg-brand-50 rounded-xl transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+
+          {isManager ? (
+            <>
+              <button
+                onClick={() => onEdit(exp)}
+                title="تعديل وتصحيح السند (صلاحية المدير)"
+                className="p-1.5 text-stone-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+              >
+                <Edit className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => onDelete(exp)}
+                title="إلغاء وحذف السند وإعادة المبلغ للصندوق (صلاحية المدير)"
+                className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </>
+          ) : isCurrentSession ? (
+            <button
+              onClick={() => onUndo(exp)}
+              title="تراجع عن سند الصرف وإعادة المبلغ تلقائياً للصندوق"
+              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 hover:border-amber-400 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
+              <span>تراجع</span>
+            </button>
+          ) : (
+            <span
+              className="text-[10px] text-stone-400 font-semibold px-2 py-0.5 bg-stone-100 rounded-md flex items-center gap-1 border border-stone-200"
+              title="هذا السند يتبع وردية سابقة مغلقة، لا يمكن التراجع عنه أو حذفه إلا من قبل المدير العام"
+            >
+              <Lock className="w-3 h-3 text-stone-400" />
+              <span>محمي</span>
+            </span>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+});
 
 export function ExpensesModule() {
   const {
@@ -71,75 +190,132 @@ export function ExpensesModule() {
     }
   };
 
-  // View Scope & Filters
+  // View Scope, Filters & Progressive Pagination (30 items per batch)
   const [viewScope, setViewScope] = useState('today'); // 'today' | 'all'
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [shiftFilter, setShiftFilter] = useState('ALL'); // 'ALL' | 'صباحي' | 'مسائي'
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const tableScrollRef = useRef(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = useMemo(() => getIsoDatePrefix(new Date()), []);
 
-  const safeCategories =
-    expenseCategories && expenseCategories.length > 0
-      ? expenseCategories
-      : [
-          'مواد أولية',
-          'نسريات ومصاريف يومية',
-          'رواتب وأجور',
-          'صيانة ومعدات',
-          'فواتير وكهرباء وماء',
-          'أخرى',
-        ];
+  const safeCategories = useMemo(
+    () =>
+      expenseCategories && expenseCategories.length > 0
+        ? expenseCategories
+        : [
+            'مواد أولية',
+            'نسريات ومصاريف يومية',
+            'رواتب وأجور',
+            'صيانة ومعدات',
+            'فواتير وكهرباء وماء',
+            'أخرى',
+          ],
+    [expenseCategories]
+  );
 
-  // Filtering Logic
-  const filteredExpenses = expenses.filter((item) => {
-    const itemDate = new Date(item.date).toISOString().split('T')[0];
-    const isCurrentSessionOrToday =
-      item.sessionId === currentSession.sessionId || itemDate === todayStr;
-
-    if (viewScope === 'today' && !isCurrentSessionOrToday) {
-      return false;
+  // Reset pagination to 30 whenever scope or filters change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
     }
+  }, [viewScope, deferredSearchQuery, selectedCategory, shiftFilter, startDate, endDate]);
 
-    const query = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !query ||
-      (item.description && item.description.toLowerCase().includes(query)) ||
-      (item.voucherNo && item.voucherNo.toLowerCase().includes(query)) ||
-      (item.category && item.category.toLowerCase().includes(query));
+  // Memoized Filtering Logic (instantaneous even on thousands of archived expenses)
+  const filteredExpenses = useMemo(() => {
+    const query = deferredSearchQuery.trim().toLowerCase();
+    return (expenses || []).filter((item) => {
+      const itemDate = getIsoDatePrefix(item.date);
+      const isCurrentSessionOrToday =
+        item.sessionId === currentSession.sessionId || itemDate === todayStr;
 
-    const matchesCategory =
-      selectedCategory === 'ALL' || item.category === selectedCategory;
+      if (viewScope === 'today' && !isCurrentSessionOrToday) {
+        return false;
+      }
 
-    const matchesShift =
-      shiftFilter === 'ALL' || (item.shiftType || 'صباحي') === shiftFilter;
+      if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
+        return false;
+      }
 
-    const matchesStart = !startDate || itemDate >= startDate;
-    const matchesEnd = !endDate || itemDate <= endDate;
+      if (shiftFilter !== 'ALL' && (item.shiftType || 'صباحي') !== shiftFilter) {
+        return false;
+      }
 
-    return matchesQuery && matchesCategory && matchesShift && matchesStart && matchesEnd;
-  });
+      if (startDate && itemDate < startDate) {
+        return false;
+      }
 
-  const totalFilteredAmount = filteredExpenses.reduce(
-    (sum, e) => sum + Number(e.amount),
-    0
+      if (endDate && itemDate > endDate) {
+        return false;
+      }
+
+      if (query) {
+        const matchesDesc = item.description && item.description.toLowerCase().includes(query);
+        const matchesVoucher = item.voucherNo && item.voucherNo.toLowerCase().includes(query);
+        const matchesCat = item.category && item.category.toLowerCase().includes(query);
+        if (!matchesDesc && !matchesVoucher && !matchesCat) return false;
+      }
+
+      return true;
+    });
+  }, [
+    expenses,
+    currentSession.sessionId,
+    todayStr,
+    viewScope,
+    deferredSearchQuery,
+    selectedCategory,
+    shiftFilter,
+    startDate,
+    endDate,
+  ]);
+
+  // Slice ONLY the currently loaded batch (30, 60, 90...) for crisp DOM rendering
+  const visibleExpenses = useMemo(
+    () => filteredExpenses.slice(0, visibleCount),
+    [filteredExpenses, visibleCount]
+  );
+
+  const remainingCount = Math.max(0, filteredExpenses.length - visibleExpenses.length);
+
+  // Full filtered total (always accurate across all matching expenses, not just current page)
+  const totalFilteredAmount = useMemo(
+    () => filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0),
+    [filteredExpenses]
   );
 
   // Session expenses count
-  const todaySessionExpensesCount = expenses.filter(
-    (e) => e.sessionId === currentSession.sessionId || new Date(e.date).toISOString().split('T')[0] === todayStr
-  ).length;
+  const todaySessionExpensesCount = useMemo(
+    () =>
+      (expenses || []).filter(
+        (e) => e.sessionId === currentSession.sessionId || getIsoDatePrefix(e.date) === todayStr
+      ).length,
+    [expenses, currentSession.sessionId, todayStr]
+  );
 
-  const handleEdit = (exp) => {
-    if (!isManager) {
-      alert('عذراً، تعديل وتصحيح سندات الصرف محصور بصلاحية حساب المدير العام فقط.');
-      return;
-    }
-    setEditingExpense(exp);
-    setIsFormOpen(true);
-  };
+  const handlePrintExpense = useCallback(
+    (exp) => {
+      triggerPrint('expense', exp);
+    },
+    [triggerPrint]
+  );
+
+  const handleEdit = useCallback(
+    (exp) => {
+      if (!isManager) {
+        alert('عذراً، تعديل وتصحيح سندات الصرف محصور بصلاحية حساب المدير العام فقط.');
+        return;
+      }
+      setEditingExpense(exp);
+      setIsFormOpen(true);
+    },
+    [isManager]
+  );
 
   const handleConfirmUndo = () => {
     if (!expenseToUndo) return;
@@ -147,61 +323,76 @@ export function ExpensesModule() {
     setExpenseToUndo(null);
   };
 
-  const handleDelete = (exp) => {
-    if (!isManager) {
-      alert('عذراً، حذف سندات الصرف محصور بصلاحية حساب المدير العام فقط.');
-      return;
-    }
+  const handleDelete = useCallback(
+    (exp) => {
+      if (!isManager) {
+        alert('عذراً، حذف سندات الصرف محصور بصلاحية حساب المدير العام فقط.');
+        return;
+      }
+      setExpenseToUndo(exp);
+    },
+    [isManager]
+  );
+
+  const handleUndoPrompt = useCallback((exp) => {
     setExpenseToUndo(exp);
-  };
+  }, []);
 
   return (
     <div className="flex flex-col h-full bg-[#FAF8F5] overflow-hidden select-none">
-      {/* Top Bar */}
-      <div className="p-3 sm:p-4 bg-white border-b border-warm-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center">
-            <Receipt className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-brand-900 leading-tight">
-              أرشيف ومسجل الصرفيات العام
-            </h2>
-            <p className="text-[11px] text-stone-500">
-              سجل دائم لا يحذف عند تصفير الصندوق اليومي • إجمالي السندات: {expenses.length}
-            </p>
-          </div>
+      {/* Executive Action & Scope Bar */}
+      <div className="px-4 py-3 bg-white/95 border-b border-warm-200/90 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        {/* Segmented Scope Switcher */}
+        <div className="flex items-center gap-1 bg-warm-100/90 p-1 rounded-2xl border border-warm-200">
+          <button
+            onClick={() => setViewScope('today')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              viewScope === 'today'
+                ? 'bg-brand-800 text-white shadow-xs font-black'
+                : 'text-stone-600 hover:text-stone-900'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>صرفيات اليوم ({todaySessionExpensesCount})</span>
+          </button>
+          <button
+            onClick={() => setViewScope('all')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              viewScope === 'all'
+                ? 'bg-brand-800 text-white shadow-xs font-black'
+                : 'text-stone-600 hover:text-stone-900'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>الأرشيف الكامل ({expenses.length})</span>
+          </button>
         </div>
 
+        {/* Actions */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Combined Expenses Print Button */}
           <button
             onClick={printCombinedExpenses}
-            title="طباعة جميع صرفيات اليوم في وصل حراري واحد مجمع"
-            className="bg-stone-800 hover:bg-stone-900 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-xs hover:shadow-md transition-all cursor-pointer active:scale-98"
+            title="طباعة جميع صرفيات اليوم في وصل واحد"
+            className="bg-stone-800 hover:bg-stone-900 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95"
           >
-            <Printer className="w-4 h-4 text-gold-400" />
-            <span>طباعة جميع صرفيات اليوم في وصل واحد ({todaySessionExpensesCount})</span>
+            <Printer className="w-3.5 h-3.5 text-gold-300" />
+            <span>طباعة صرفيات اليوم ({todaySessionExpensesCount})</span>
           </button>
 
-          {/* Manage Preset Expenses Button */}
           <button
             onClick={handleOpenManagePresets}
-            title="إدارة الصرفيات المعتادة وتخصيص البنود والمبالغ (صلاحية المدير)"
-            className="bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-98"
+            className="bg-warm-50 hover:bg-warm-100 text-stone-700 border border-warm-200 font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Sliders className="w-4 h-4 text-brand-800" />
-            <span>الصرفيات المعتادة</span>
+            <Sliders className="w-3.5 h-3.5 text-brand-700" />
+            <span>المعتادة</span>
           </button>
 
-          {/* Manage Categories Button */}
           <button
             onClick={handleOpenManageCategories}
-            title="إدارة وتعديل تصنيفات الصرفيات (صلاحية المدير)"
-            className="bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-98"
+            className="bg-warm-50 hover:bg-warm-100 text-stone-700 border border-warm-200 font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <FolderPlus className="w-4 h-4 text-brand-800" />
-            <span>تصنيفات الصرف</span>
+            <FolderPlus className="w-3.5 h-3.5 text-brand-700" />
+            <span>التصنيفات</span>
           </button>
 
           <button
@@ -209,22 +400,27 @@ export function ExpensesModule() {
               setEditingExpense(null);
               setIsFormOpen(true);
             }}
-            className="bg-brand-800 hover:bg-brand-900 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
+            className="bg-gradient-to-b from-brand-700 to-brand-900 hover:brightness-110 text-white font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-brand-950/20 border border-gold-400/30 transition-all cursor-pointer active:scale-95"
           >
-            <Plus className="w-4 h-4 text-gold-400" />
-            <span>+ تسجيل سند صرف جديد</span>
+            <Plus className="w-4 h-4 text-gold-300" />
+            <span>سند صرف جديد</span>
           </button>
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-warm-200 shadow-xs flex items-center justify-between">
+      {/* Elevated Bento Summary KPIs */}
+      <div className="px-4 pt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-warm-200/80 shadow-card flex items-center justify-between">
           <div>
-            <div className="text-xs text-stone-500 font-semibold">إجمالي الصرفيات المعروضة:</div>
-            <div className="text-xl font-mono font-black text-rose-700 mt-0.5">
+            <div className="text-[11px] text-stone-500 font-bold">إجمالي الصرفيات المعروضة</div>
+            <div className="text-2xl font-mono font-black text-rose-700 mt-1">
               {(isManager || isTotalRevealed) ? (
-                `${totalFilteredAmount.toLocaleString()} ${storeSettings.currency}`
+                <>
+                  {totalFilteredAmount.toLocaleString()}{' '}
+                  <span className="text-xs font-arabic font-semibold text-stone-500">
+                    {storeSettings.currency}
+                  </span>
+                </>
               ) : (
                 <button
                   type="button"
@@ -232,89 +428,64 @@ export function ExpensesModule() {
                     setPinPromptTarget('reveal_total');
                     setIsPinModalOpen(true);
                   }}
-                  title="المجموع محمي لصلاحية المدير فقط - اضغط لإدخال رمز المدير والعرض"
+                  title="المجموع محمي للمدير - اضغط لفتح القفل"
                   className="inline-flex items-center gap-1.5 text-stone-400 hover:text-stone-700 font-mono tracking-widest text-lg cursor-pointer transition-colors"
                 >
                   <span>••••••• {storeSettings.currency}</span>
-                  <Lock className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
                 </button>
               )}
             </div>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold text-xs">
+          <div className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-200/70 text-rose-700 flex items-center justify-center font-mono font-black text-sm">
             {filteredExpenses.length}
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-warm-200 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-warm-200/80 shadow-card flex items-center justify-between">
           <div>
-            <div className="text-xs text-stone-500 font-semibold">صرفيات الوردية النشطة:</div>
-            <div className="text-xl font-mono font-black text-stone-800 mt-0.5">
-              {todaySessionExpensesCount} سند صرف
+            <div className="text-[11px] text-stone-500 font-bold">سندات الوردية النشطة</div>
+            <div className="text-2xl font-mono font-black text-stone-900 mt-1">
+              {todaySessionExpensesCount}{' '}
+              <span className="text-xs font-arabic font-semibold text-stone-500">سند صرف</span>
             </div>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
-            <Receipt className="w-4 h-4" />
+          <div className="w-11 h-11 rounded-2xl bg-brand-50 border border-brand-200/70 text-brand-800 flex items-center justify-center">
+            <Receipt className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-warm-200 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-warm-200/80 shadow-card flex items-center justify-between">
           <div>
-            <div className="text-xs text-stone-500 font-semibold">حالة الأرشيف:</div>
-            <div className="text-xs font-bold text-emerald-700 mt-1 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              محفوظ دائمًا دون تأثر بتصفير اليومية
+            <div className="text-[11px] text-stone-500 font-bold">حالة الأرشيف الدائم</div>
+            <div className="text-xs font-bold text-emerald-700 mt-1.5 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>محفوظ دائمًا لا يُحذف عند التصفير</span>
             </div>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs">
-            دائم
+          <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-800 font-black text-xs">
+            محمي
           </div>
         </div>
       </div>
 
-      {/* Scope Navigation Tabs: Today's Expenses vs All Archive */}
-      <div className="px-3 sm:px-4 bg-white border-b border-warm-200/80 flex items-center gap-2">
-        <button
-          onClick={() => setViewScope('today')}
-          className={`py-2.5 px-3 rounded-t-xl text-xs font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 ${
-            viewScope === 'today'
-              ? 'border-brand-800 text-brand-900 bg-warm-50 font-extrabold'
-              : 'border-transparent text-stone-600 hover:text-brand-800'
-          }`}
-        >
-          <Receipt className="w-3.5 h-3.5 text-brand-800" />
-          <span>صرفيات اليوم والوردية ({todaySessionExpensesCount})</span>
-        </button>
-        <button
-          onClick={() => setViewScope('all')}
-          className={`py-2.5 px-3 rounded-t-xl text-xs font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 ${
-            viewScope === 'all'
-              ? 'border-brand-800 text-brand-900 bg-warm-50 font-extrabold'
-              : 'border-transparent text-stone-600 hover:text-brand-800'
-          }`}
-        >
-          <Calendar className="w-3.5 h-3.5 text-stone-500" />
-          <span>أرشيف كافة الصرفيات ({expenses.length})</span>
-        </button>
-      </div>
-
-      {/* Filters Bar */}
-      <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-2">
+      {/* Filters Toolbar */}
+      <div className="px-4 py-3 flex flex-wrap items-center gap-2 shrink-0">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="ابحث بالبيان، التصنيف، أو رقم السند..."
-            className="w-full pl-3 pr-9 py-2 bg-white border border-warm-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-800"
+            className="w-full pl-3 pr-10 py-2 bg-white border border-warm-200 rounded-xl text-xs font-semibold text-stone-800 focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15 shadow-2xs"
           />
         </div>
 
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="bg-white border border-warm-200 rounded-xl px-3 py-2 text-xs font-bold text-stone-700 focus:outline-none focus:ring-2 focus:ring-brand-800 cursor-pointer"
+          className="bg-white border border-warm-200 rounded-xl px-3 py-2 text-xs font-bold text-stone-700 focus:outline-none focus:border-brand-700 cursor-pointer shadow-2xs"
         >
           <option value="ALL">جميع التصنيفات</option>
           {safeCategories.map((c) => (
@@ -324,19 +495,18 @@ export function ExpensesModule() {
           ))}
         </select>
 
-        {/* Shift Filter Toggle */}
-        <div className="flex items-center bg-white p-1 rounded-xl border border-warm-200 shadow-xs">
+        <div className="flex items-center bg-white p-1 rounded-xl border border-warm-200 shadow-2xs">
           {[
-            { id: 'ALL', label: 'كافة الشفتات' },
-            { id: 'صباحي', label: 'الصباحي ☀️' },
-            { id: 'مسائي', label: 'المسائي 🌙' },
+            { id: 'ALL', label: 'الكل' },
+            { id: 'صباحي', label: 'الصباحي' },
+            { id: 'مسائي', label: 'المسائي' },
           ].map((s) => (
             <button
               key={s.id}
               onClick={() => setShiftFilter(s.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 shiftFilter === s.id
-                  ? 'bg-brand-800 text-white shadow-xs font-black'
+                  ? 'bg-brand-800 text-white shadow-2xs font-black'
                   : 'text-stone-600 hover:text-brand-900 hover:bg-warm-50'
               }`}
             >
@@ -345,20 +515,20 @@ export function ExpensesModule() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 bg-white border border-warm-200 rounded-xl px-2 py-1">
-          <span className="text-[10px] font-bold text-stone-500">من:</span>
+        <div className="flex items-center gap-1.5 bg-white border border-warm-200 rounded-xl px-3 py-1.5 shadow-2xs">
+          <span className="text-[10.5px] font-bold text-stone-500">من</span>
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="text-xs border-0 focus:outline-none font-sans"
+            className="text-xs border-0 focus:outline-none font-mono bg-transparent"
           />
-          <span className="text-[10px] font-bold text-stone-500">إلى:</span>
+          <span className="text-[10.5px] font-bold text-stone-500">إلى</span>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="text-xs border-0 focus:outline-none font-sans"
+            className="text-xs border-0 focus:outline-none font-mono bg-transparent"
           />
         </div>
 
@@ -378,124 +548,137 @@ export function ExpensesModule() {
         )}
       </div>
 
-      {/* Expenses Table */}
-      <div className="flex-1 px-3 sm:px-4 pb-4 overflow-y-auto">
-        <div className="bg-white border border-warm-200 rounded-2xl shadow-xs overflow-hidden">
+      {/* Modern Data Table with 30-item Progressive Loading */}
+      <div ref={tableScrollRef} className="flex-1 px-4 pb-4 overflow-y-auto">
+        <div className="bg-white border border-warm-200/80 rounded-2xl shadow-card overflow-hidden">
           <table className="w-full text-right text-xs">
-            <thead className="bg-warm-100 text-stone-700 font-bold border-b border-warm-200">
+            <thead className="bg-warm-50 text-stone-600 font-black border-b border-warm-200 sticky top-0 z-10">
               <tr>
-                <th className="py-3 px-3">رقم السند</th>
-                <th className="py-3 px-3">التاريخ والوقت</th>
-                <th className="py-3 px-3">الشفت</th>
-                <th className="py-3 px-3">المبلغ</th>
-                <th className="py-3 px-3">التصنيف</th>
-                <th className="py-3 px-3">بيان الصرف / التفاصيل</th>
-                <th className="py-3 px-3 text-center">إجراءات</th>
+                <th className="py-3.5 px-4">رقم السند</th>
+                <th className="py-3.5 px-4">التاريخ والوقت</th>
+                <th className="py-3.5 px-4">الشفت</th>
+                <th className="py-3.5 px-4">المبلغ</th>
+                <th className="py-3.5 px-4">التصنيف</th>
+                <th className="py-3.5 px-4">بيان الصرف</th>
+                <th className="py-3.5 px-4 text-center">إجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-warm-100">
-              {filteredExpenses.length === 0 ? (
+              {visibleExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-8 text-center text-stone-400 font-bold">
+                  <td colSpan="7" className="py-12 text-center text-stone-400 font-bold">
                     {viewScope === 'today'
                       ? 'لا توجد صرفيات مسجلة في الوردية النشطة حتى الآن'
                       : 'لا توجد سندات صرف مطابقة للفلاتر'}
                   </td>
                 </tr>
               ) : (
-                filteredExpenses.map((exp) => {
-                  const dateObj = new Date(exp.date);
-
-                  return (
-                    <tr key={exp.id} className="hover:bg-warm-50/60 transition-colors">
-                      <td className="py-3 px-3 font-mono font-bold text-brand-900 whitespace-nowrap">
-                        {exp.voucherNo}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap text-stone-600 font-mono">
-                        {dateObj.toLocaleDateString('ar-IQ')}{' '}
-                        <span className="text-[10px] text-stone-400">
-                          {dateObj.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black inline-flex items-center gap-1 ${
-                          exp.shiftType === 'مسائي'
-                            ? 'bg-indigo-100 text-indigo-900 border border-indigo-200'
-                            : 'bg-amber-100 text-amber-900 border border-amber-200'
-                        }`}>
-                          {exp.shiftType === 'مسائي' ? '🌙 مسائي' : '☀️ صباحي'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap font-mono font-black text-rose-700 text-sm">
-                        {Number(exp.amount).toLocaleString()} {storeSettings.currency}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-700 border border-stone-200">
-                          {exp.category}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-stone-700 max-w-xs truncate font-medium" title={exp.description}>
-                        {exp.description}
-                      </td>
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {/* Both Cashiers & Managers can print vouchers */}
-                          <button
-                            onClick={() => triggerPrint('expense', exp)}
-                            title="طباعة سند صرف حراري (72.1mm)"
-                            className="p-1.5 text-stone-600 hover:text-brand-800 hover:bg-brand-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Printer className="w-4 h-4" />
-                          </button>
-
-                          {/* Action Controls: Manager or Cashier */}
-                          {isManager ? (
-                            <>
-                              <button
-                                onClick={() => handleEdit(exp)}
-                                title="تعديل وتصحيح السند (صلاحية المدير)"
-                                className="p-1.5 text-stone-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <Edit className="w-4 h-4" />
-                              </button>
-
-                              <button
-                                onClick={() => handleDelete(exp)}
-                                title="إلغاء وحذف السند وإعادة المبلغ للصندوق (صلاحية المدير)"
-                                className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          ) : (
-                            /* Regular Cashier: Can Undo ONLY within CURRENT ACTIVE SHIFT */
-                            exp.sessionId === currentSession.sessionId ? (
-                              <button
-                                onClick={() => setExpenseToUndo(exp)}
-                                title="تراجع عن سند الصرف وإعادة المبلغ تلقائياً للصندوق"
-                                className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 hover:border-amber-400 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
-                                <span>تراجع</span>
-                              </button>
-                            ) : (
-                              <span
-                                className="text-[10px] text-stone-400 font-semibold px-2 py-0.5 bg-stone-100 rounded-md flex items-center gap-1 border border-stone-200"
-                                title="هذا السند يتبع وردية سابقة مغلقة، لا يمكن التراجع عنه أو حذفه إلا من قبل المدير العام"
-                              >
-                                <Lock className="w-3 h-3 text-stone-400" />
-                                <span>محمي</span>
-                              </span>
-                            )
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                visibleExpenses.map((exp) => (
+                  <ExpenseRow
+                    key={exp.id}
+                    exp={exp}
+                    currency={storeSettings.currency}
+                    isManager={isManager}
+                    isCurrentSession={exp.sessionId === currentSession.sessionId}
+                    onPrint={handlePrintExpense}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    onUndo={handleUndoPrompt}
+                  />
+                ))
               )}
             </tbody>
           </table>
+
+          {/* Progressive Pagination Footer (30 per batch + Load More) */}
+          {filteredExpenses.length > 0 && (
+            <div className="px-4 py-3 bg-warm-50/80 border-t border-warm-200/80 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold text-stone-600">
+                  عرض{' '}
+                  <span className="font-mono font-black text-brand-900">
+                    {visibleExpenses.length.toLocaleString()}
+                  </span>{' '}
+                  من أصل{' '}
+                  <span className="font-mono font-black text-stone-900">
+                    {filteredExpenses.length.toLocaleString()}
+                  </span>{' '}
+                  سند صرف
+                </span>
+
+                {filteredExpenses.length > PAGE_SIZE && (
+                  <div className="hidden sm:block w-28 h-1.5 bg-warm-200 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-brand-800 rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, Math.round((visibleExpenses.length / filteredExpenses.length) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {visibleExpenses.length > PAGE_SIZE && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (tableScrollRef.current) {
+                        tableScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-warm-100 text-stone-600 border border-warm-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                    <span>للأعلى</span>
+                  </button>
+                )}
+
+                {remainingCount > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                      className="px-4 py-1.5 rounded-xl bg-brand-800 hover:bg-brand-900 text-white font-black text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95"
+                    >
+                      <ChevronDown className="w-4 h-4 text-gold-300" />
+                      <span>
+                        تحميل المزيد (+{Math.min(PAGE_SIZE, remainingCount)})
+                      </span>
+                    </button>
+
+                    {remainingCount > PAGE_SIZE && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((prev) => prev + 100)}
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-brand-50 text-brand-800 border border-brand-200 font-bold text-xs transition-all cursor-pointer active:scale-95"
+                      >
+                        +{Math.min(100, remainingCount)} سند
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        startTransition(() => {
+                          setVisibleCount(filteredExpenses.length);
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-warm-100 hover:bg-warm-200 text-stone-800 border border-warm-300 font-bold text-xs transition-all cursor-pointer active:scale-95"
+                    >
+                      تحميل الكل ({filteredExpenses.length.toLocaleString()})
+                    </button>
+                  </>
+                ) : (
+                  filteredExpenses.length > PAGE_SIZE && (
+                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                      تم عرض جميع السندات ✓
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue, startTransition } from 'react';
 import {
   CalendarDays,
   Plus,
@@ -36,7 +36,7 @@ import { formatPickupDateTime, getReservationDueStatus } from '../../utils/dateF
 import { sendReservationToStaffGroup, copyReservationToClipboard } from '../../utils/whatsappHelper';
 import { fetchIndexedDBReservations } from '../../utils/productAnalyticsHelper';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 30;
 
 export function ReservationsModule() {
   const {
@@ -55,6 +55,7 @@ export function ReservationsModule() {
   const [editingReservation, setEditingReservation] = useState(null);
   const [activeFilter, setActiveFilter] = useState('today'); // Default: 'today' (حجوزات اليوم)
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [historicalReservations, setHistoricalReservations] = useState([]);
   const [hasFetchedHistorical, setHasFetchedHistorical] = useState(false);
@@ -128,9 +129,12 @@ export function ReservationsModule() {
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeFilter, searchQuery]);
+  }, [activeFilter, deferredSearchQuery]);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, []);
   const urgentCount = (reservations || []).filter((r) => getReservationDueStatus(r.pickupDate, r.pickupTime, r.status).isUrgent).length;
   const todayCount = (reservations || []).filter((r) => r.pickupDate === todayStr).length;
   const deliveryCount = (reservations || []).filter((r) => r.isDelivery).length;
@@ -149,7 +153,7 @@ export function ReservationsModule() {
 
   const filteredReservations = useMemo(() => {
     const list = sourceReservations;
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
 
     return list.filter((r) => {
       const matchesSearch =
@@ -177,7 +181,7 @@ export function ReservationsModule() {
       if (activeFilter === 'delivered') return r.status === 'تم التسليم';
       return true;
     });
-  }, [sourceReservations, searchQuery, activeFilter, todayStr]);
+  }, [sourceReservations, deferredSearchQuery, activeFilter, todayStr]);
 
   const displayedReservations = useMemo(() => {
     return filteredReservations.slice(0, visibleCount);
@@ -254,523 +258,501 @@ export function ReservationsModule() {
 
   return (
     <div className="flex flex-col h-full bg-[#FAF8F5] overflow-hidden select-none">
-      {/* Top Bar */}
-      <div className="p-3 sm:p-4 bg-white border-b border-warm-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-brand-100 text-brand-800 flex items-center justify-center">
-            <CalendarDays className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-brand-900 leading-tight">
-              سجل حجوزات وطلبيات الكيك
-            </h2>
-            <p className="text-[11px] text-stone-500">
-              إجمالي الحجوزات المسجلة: {hasFetchedHistorical ? reservations.length + historicalReservations.length : reservations.length} طلب
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleOpenStaffManagement}
-            className="bg-warm-100 hover:bg-warm-200 text-stone-800 font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 border border-warm-300 transition-colors cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-brand-800" />
-            <span>إدارة الموظفين</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setEditingReservation(null);
-              setIsFormOpen(true);
-            }}
-            className="bg-brand-800 hover:bg-brand-900 text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
-          >
-            <Plus className="w-4 h-4 text-gold-400" />
-            <span>+ إضافة حجز</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Filter Tabs & Search */}
-      <div className="p-3 bg-white border-b border-warm-200/80 flex flex-wrap items-center justify-between gap-2">
-        {/* Status Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {[
-            { id: 'today', label: 'حجوزات اليوم', count: todayCount, badgeClass: 'bg-brand-900 text-white' },
-            { id: 'preparing', label: 'قيد التحضير', count: preparingCount > 0 ? preparingCount : null, badgeClass: 'bg-amber-700 text-white' },
-            { id: 'ready', label: 'جاهزة للتسليم', count: readyCount > 0 ? readyCount : null, badgeClass: 'bg-blue-700 text-white' },
-            { id: 'delivered', label: 'مكتملة / مستلمة', count: deliveredCount > 0 ? deliveredCount : null, badgeClass: 'bg-emerald-700 text-white' },
-            { id: 'delivery', label: '🛵 توصيل خارجي', count: deliveryCount > 0 ? deliveryCount : null, badgeClass: 'bg-indigo-600 text-white' },
-            ...(urgentCount > 0 ? [{
-              id: 'urgent',
-              label: 'عاجل ومتأخر ⚡',
-              count: urgentCount,
-              badgeClass: 'bg-rose-600 text-white animate-pulse',
-            }] : []),
-            {
-              id: 'all',
-              label: 'كافة الحجوزات',
-              count: isFetchingHistorical
-                ? '...'
-                : hasFetchedHistorical
-                ? (reservations.length + historicalReservations.length)
-                : reservations.length,
-              badgeClass: 'bg-stone-600 text-white',
-            },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-                activeFilter === tab.id
-                  ? 'bg-brand-800 text-white shadow-xs'
-                  : tab.id === 'urgent' && tab.count > 0
-                  ? 'bg-rose-50 text-rose-900 border-2 border-rose-400 hover:bg-rose-100 font-black'
-                  : 'bg-warm-50 text-stone-600 hover:bg-warm-100 border border-warm-200'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && tab.count !== null && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                    activeFilter === tab.id
-                      ? 'bg-white text-brand-900'
-                      : tab.badgeClass || 'bg-stone-200 text-stone-700'
+      {/* Compact Atelier Action & Filter Bar */}
+      <div className="px-4 py-3 bg-white/95 border-b border-warm-200/90 space-y-2.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Status Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            {[
+              { id: 'today', label: 'حجوزات اليوم', count: todayCount },
+              { id: 'preparing', label: 'قيد التحضير', count: preparingCount > 0 ? preparingCount : null },
+              { id: 'ready', label: 'جاهزة للتسليم', count: readyCount > 0 ? readyCount : null },
+              { id: 'delivered', label: 'مكتملة', count: deliveredCount > 0 ? deliveredCount : null },
+              { id: 'delivery', label: 'توصيل خارجي', count: deliveryCount > 0 ? deliveryCount : null },
+              ...(urgentCount > 0
+                ? [{ id: 'urgent', label: 'عاجل ومتأخر', count: urgentCount, isUrgentTab: true }]
+                : []),
+              {
+                id: 'all',
+                label: 'الكل',
+                count: isFetchingHistorical
+                  ? '...'
+                  : hasFetchedHistorical
+                  ? reservations.length + historicalReservations.length
+                  : reservations.length,
+              },
+            ].map((tab) => {
+              const isActive = activeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 active:scale-95 ${
+                    isActive
+                      ? 'bg-brand-800 text-white shadow-xs font-black'
+                      : tab.isUrgentTab
+                      ? 'bg-rose-50 text-rose-800 border border-rose-300 hover:bg-rose-100 font-black animate-pulse'
+                      : 'bg-warm-50 text-stone-600 hover:bg-warm-100 border border-warm-200'
                   }`}
                 >
-                  {tab.count}
-                </span>
-              )}
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && tab.count !== null && (
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full font-black ${
+                        isActive
+                          ? 'bg-white/20 text-gold-200'
+                          : tab.isUrgentTab
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-warm-200/80 text-stone-700'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Primary Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenStaffManagement}
+              className="bg-warm-50 hover:bg-warm-100 text-stone-700 font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 border border-warm-200 transition-colors cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-brand-700" />
+              <span>الموظفون</span>
             </button>
-          ))}
+
+            <button
+              onClick={() => {
+                setEditingReservation(null);
+                setIsFormOpen(true);
+              }}
+              className="bg-gradient-to-b from-brand-700 to-brand-900 hover:brightness-110 text-white font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-brand-950/20 border border-gold-400/30 transition-all cursor-pointer active:scale-95"
+            >
+              <Plus className="w-4 h-4 text-gold-300" />
+              <span>حجز جديد</span>
+            </button>
+          </div>
         </div>
 
-        {/* Search Input */}
-        <div className="relative min-w-[220px]">
-          <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" />
+        {/* Search Input Row */}
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ابحث بالاسم، الهاتف، رقم الوصل، أو العبارة..."
-            className="w-full pl-3 pr-9 py-1.5 bg-warm-50 border border-warm-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-800"
+            placeholder="ابحث باسم الزبون، الهاتف، رقم الوصل اليدوي، أو العبارة..."
+            className="w-full pl-3 pr-10 py-2 bg-warm-50 border border-warm-200 rounded-xl text-xs font-semibold text-stone-800 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15 transition-all"
           />
         </div>
       </div>
 
-      {/* Smart Urgency Banner (Appears when there are due/overdue orders) */}
+      {/* Smart Urgency Banner */}
       {urgentCount > 0 && (
-        <div className="mx-3 sm:mx-4 mt-3 p-3 sm:p-3.5 bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border-2 border-rose-300 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs animate-fade-in">
+        <div className="mx-4 mt-3 p-3.5 bg-white border border-rose-200 border-r-4 border-r-rose-600 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-card animate-fade-in">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-xs shrink-0 animate-pulse">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
               <Flame className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-black text-rose-950 text-xs sm:text-sm flex items-center gap-2">
-                <span>تنبيه تسليم طلبيات الكيك:</span>
-                <span className="bg-rose-600 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
-                  {urgentCount} طلبات موعدها الآن أو متأخرة
+              <div className="font-black text-stone-900 text-xs sm:text-sm flex items-center gap-2">
+                <span>تنبيه مواعيد تسليم الطلبيات</span>
+                <span className="bg-rose-600 text-white text-[10px] px-2 py-0.5 rounded-full font-black font-mono">
+                  {urgentCount} عاجل
                 </span>
               </div>
-              <div className="text-[11px] text-stone-600 font-medium">
-                يرجى مطابقة الكيك في قسم التجهيز والتزيين للتأكد من تسليمه في الوقت المحدد دون تأخير الزبائن
+              <div className="text-[11px] text-stone-500 font-medium mt-0.5">
+                يرجى مراجعة قسم التجهيز لضمان تسليم القوالب في موعدها المحدد
               </div>
             </div>
           </div>
           <button
             onClick={() => setActiveFilter('urgent')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-xs ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
               activeFilter === 'urgent'
-                ? 'bg-rose-700 text-white'
-                : 'bg-white hover:bg-rose-600 hover:text-white text-rose-900 border border-rose-300 active:scale-95'
+                ? 'bg-rose-700 text-white shadow-xs'
+                : 'bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-800 border border-rose-200'
             }`}
           >
-            <Zap className="w-4 h-4 text-amber-500" />
-            <span>عرض الطلبات العاجلة بنقرة واحدة</span>
+            <Zap className="w-3.5 h-3.5" />
+            <span>عرض الطلبات العاجلة</span>
           </button>
         </div>
       )}
 
-      {/* Reservations List */}
-      <div className="flex-1 p-3 sm:p-4 overflow-y-auto">
+      {/* Reservations Cards Grid */}
+      <div className="flex-1 p-4 overflow-y-auto">
         {filteredReservations.length === 0 ? (
-          <div className="p-12 text-center text-stone-400 flex flex-col items-center justify-center">
-            <Cake className="w-12 h-12 text-stone-300 mb-2" />
-            <p className="font-bold text-stone-600">لا توجد حجوزات مطابقة للبحث أو الفلتر</p>
+          <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-stone-400 text-center">
+            <div className="w-16 h-16 rounded-3xl bg-white border border-warm-200 shadow-card flex items-center justify-center mb-3 text-warm-400">
+              <Cake className="w-8 h-8" />
+            </div>
+            <p className="font-black text-sm text-stone-700">لا توجد حجوزات مطابقة للفلتر الحالي</p>
+            <p className="text-xs text-stone-500 mt-1">يمكنك تغيير الفلتر أو إضافة حجز كيك جديد</p>
           </div>
         ) : (
           <>
             {isFetchingHistorical && (
-              <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-900 flex items-center justify-center gap-2 animate-pulse">
+              <div className="mb-3 p-3 bg-white border border-amber-200 rounded-2xl text-xs font-bold text-amber-800 flex items-center justify-center gap-2 shadow-2xs">
                 <Clock className="w-4 h-4 animate-spin" />
-                <span>جاري فحص وجلب الأرشيف التاريخي للحجوزات...</span>
+                <span>جاري جلب الأرشيف التاريخي للحجوزات...</span>
               </div>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {displayedReservations.map((res) => {
-              const badge = getStatusBadge(res.status);
-              const BadgeIcon = badge.icon;
-              const isToday = res.pickupDate === todayStr;
-              const dueStatus = getReservationDueStatus(res.pickupDate, res.pickupTime, res.status);
+                const badge = getStatusBadge(res.status);
+                const BadgeIcon = badge.icon;
+                const dueStatus = getReservationDueStatus(res.pickupDate, res.pickupTime, res.status);
 
-              const resMolds = (res.cakeMolds && res.cakeMolds.length > 0)
-                ? res.cakeMolds
-                : ((res.hasMold !== false && (res.cakeSize || res.hasMold))
-                    ? [{
-                        cakeSize: res.cakeSize,
-                        moldPrice: res.moldPrice,
-                        cakeFlavor: res.cakeFlavor,
-                        cakeDesign: res.cakeDesign,
-                        writtenText: res.writtenText,
-                      }]
-                    : []);
-              const hasMold = resMolds.length > 0;
+                const resMolds = (res.cakeMolds && res.cakeMolds.length > 0)
+                  ? res.cakeMolds
+                  : ((res.hasMold !== false && (res.cakeSize || res.hasMold))
+                      ? [{
+                          cakeSize: res.cakeSize,
+                          moldPrice: res.moldPrice,
+                          cakeFlavor: res.cakeFlavor,
+                          cakeDesign: res.cakeDesign,
+                          writtenText: res.writtenText,
+                        }]
+                      : []);
+                const hasMold = resMolds.length > 0;
 
-              return (
-                <div
-                  key={res.id}
-                  className={`bg-white rounded-2xl border shadow-xs hover:shadow-md transition-all p-4 flex flex-col justify-between text-right space-y-3 ${
-                    dueStatus.isOverdue
-                      ? 'border-rose-400 ring-1 ring-rose-300'
-                      : dueStatus.isUrgent
-                      ? 'border-amber-400 ring-1 ring-amber-300'
-                      : 'border-warm-200'
-                  }`}
-                >
-                  {/* Card Header: Receipt # & Status Badge */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {res.manualBookingNo && (
-                          <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-amber-100 text-amber-950 border border-amber-300 font-mono shadow-2xs">
-                            وصل يدوي: #{res.manualBookingNo}
-                          </span>
-                        )}
-                        <span className="font-mono font-bold text-xs text-stone-500">
-                          {res.receiptNumber}
-                        </span>
-                        {/* Delivery Badge */}
-                        {res.isDelivery && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs flex items-center gap-1 border border-blue-700">
-                            <Truck className="w-3 h-3" />
-                            <span>🛵 توصيل خارجي</span>
-                          </span>
-                        )}
-                        {/* Mold Badge */}
-                        {hasMold && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-900 text-white">
-                            {resMolds.length > 1
-                              ? `🎂 ${resMolds.length} قوالب كيك`
-                              : `قالب قياس ${resMolds[0].cakeSize}`}
-                          </span>
-                        )}
-                        {/* Slices Badge */}
-                        {(res.hasSlices || res.reservationType === 'cake_slices' || (res.sliceTiers && res.sliceTiers.length > 0)) && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-600 text-white flex items-center gap-1">
-                            <span>🍰 {res.totalPieces} قطعة</span>
-                          </span>
-                        )}
-                        {res.hasPackaging && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">
-                            📦 تعليب
-                          </span>
-                        )}
-                        {/* Due Urgency Badge */}
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] border flex items-center gap-1 ${dueStatus.badgeClass}`}>
-                          {dueStatus.isUrgent && <Zap className="w-2.5 h-2.5 shrink-0" />}
-                          <span>{dueStatus.label}</span>
-                        </span>
-                      </div>
-                      <h4 className="font-black text-stone-800 text-base mt-1">
-                        {res.customerName}
-                      </h4>
+                const topStripColor = dueStatus.isOverdue
+                  ? 'bg-rose-600'
+                  : dueStatus.isUrgent
+                  ? 'bg-amber-500'
+                  : res.status === 'تم التسليم'
+                  ? 'bg-emerald-600'
+                  : res.status === 'جاهز'
+                  ? 'bg-indigo-600'
+                  : 'bg-brand-800';
 
-                      {/* Delivery Address Details Card (لمنع النسيان) */}
-                      {res.isDelivery && (
-                        <div className="bg-blue-50/90 border border-blue-200 rounded-xl p-2.5 text-xs text-blue-950 font-bold space-y-1 mt-1.5 shadow-2xs">
-                          <div className="flex items-start gap-1.5 text-blue-900">
-                            <Truck className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
-                            <div>
-                              <span className="text-[10px] text-blue-600 block font-normal">عنوان التوصيل:</span>
-                              <span className="font-black text-xs">{res.deliveryAddress || 'لم يحدد عنوان'}</span>
-                            </div>
-                          </div>
-                          {res.deliveryPhone && res.deliveryPhone !== res.phone && (
-                            <div className="text-[11px] text-blue-800 pr-5">
-                              هاتف التوصيل: <span className="font-mono font-bold">{res.deliveryPhone}</span>
-                            </div>
-                          )}
-                          {res.deliveryNotes && (
-                            <div className="text-[10.5px] text-blue-700 italic pr-5">
-                              ملاحظات السائق: {res.deliveryNotes}
-                            </div>
-                          )}
-                          {Number(res.deliveryFee || 0) > 0 && (
-                            <div className="text-[11px] font-mono font-black text-blue-950 pr-5 pt-0.5 border-t border-blue-200 flex justify-between">
-                              <span>أجور التوصيل (للسائق):</span>
-                              <span>{Number(res.deliveryFee).toLocaleString()} {storeSettings.currency}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                return (
+                  <div
+                    key={res.id}
+                    className={`relative bg-white rounded-2xl border shadow-card hover:shadow-card-hover transition-all duration-200 p-4 flex flex-col justify-between text-right space-y-3 overflow-hidden ${
+                      dueStatus.isOverdue
+                        ? 'border-rose-300 ring-1 ring-rose-200'
+                        : dueStatus.isUrgent
+                        ? 'border-amber-300 ring-1 ring-amber-200'
+                        : 'border-warm-200/80'
+                    }`}
+                  >
+                    {/* Subtle Status Ribbon along top */}
+                    <span className={`absolute top-0 inset-x-0 h-[3.5px] ${topStripColor}`} />
 
-                      <div className="flex items-center gap-3 text-xs text-stone-500 font-mono mt-0.5 flex-wrap">
-                        <div className="flex items-center gap-1">
-                          <Phone className="w-3.5 h-3.5 text-stone-400" />
-                          <span>{res.phone}</span>
-                          {res.phone && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenWhatsApp(
-                                  res.phone,
-                                  res.customerName,
-                                  res.manualBookingNo || res.receiptNumber,
-                                  res.pickupDate,
-                                  res.pickupTime,
-                                  res.remainingBalance
-                                );
-                              }}
-                              title="إرسال تفاصيل وموعد الحجز عبر واتساب للزبون"
-                              className="mr-1 p-0.5 px-1.5 rounded-md bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-300 transition-colors text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                            >
-                              <MessageCircle className="w-3 h-3" />
-                              <span>واتساب الزبون</span>
-                            </button>
-                          )}
-                        </div>
-                        {res.workerName && (
-                          <div className="flex items-center gap-1 text-[11px] text-stone-700 font-semibold bg-stone-100 px-1.5 py-0.5 rounded border border-stone-200">
-                            <UserCheck className="w-3 h-3 text-brand-800" />
-                            <span>المسؤول: {res.workerName}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border flex items-center gap-1 ${badge.bg}`}
-                    >
-                      <BadgeIcon className="w-3.5 h-3.5" />
-                      <span>{res.status}</span>
-                    </div>
-                  </div>
-
-                  {/* Pickup Time & Date */}
-                  <div className={`p-2.5 rounded-xl border text-xs flex justify-between items-center ${
-                    dueStatus.isOverdue
-                      ? 'bg-rose-50/90 border-rose-300 text-rose-950 font-bold'
-                      : dueStatus.isUrgent
-                      ? 'bg-amber-50/90 border-amber-300 text-amber-950 font-bold'
-                      : 'bg-warm-100/80 border-warm-200 text-stone-800'
-                  }`}>
-                    <span className="font-bold flex items-center gap-1.5">
-                      <Clock className={`w-3.5 h-3.5 ${dueStatus.isOverdue ? 'text-rose-600' : dueStatus.isUrgent ? 'text-amber-600' : 'text-brand-800'}`} />
-                      <span>تاريخ ووقت الاستلام:</span>
-                    </span>
-                    <span className="text-xs font-black text-brand-900 bg-white px-2 py-0.5 rounded-lg border border-warm-200 shadow-xs">
-                      {formatPickupDateTime(res.pickupDate, res.pickupTime)}
-                    </span>
-                  </div>
-
-                  {/* Cake Slices Breakdown if Slices Present */}
-                  {(res.hasSlices || res.reservationType === 'cake_slices' || res.sliceTiers?.length > 0) && res.sliceTiers?.length > 0 && (
-                    <div className="bg-amber-50/90 p-2.5 rounded-xl border border-amber-200/90 space-y-1.5 text-right">
-                      <div className="text-[11px] font-bold text-amber-900 flex items-center justify-between">
-                        <span>فئات قطع الكيك:</span>
-                        <span className="font-mono font-black text-xs">{res.totalPieces} قطعة</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {res.sliceTiers.map((tier, tIdx) => (
-                          <span
-                            key={tIdx}
-                            className="text-[11px] font-mono font-bold bg-white text-stone-800 px-2 py-0.5 rounded-lg border border-amber-300 shadow-2xs"
-                          >
-                            {tier.quantity} × {Number(tier.tierPrice).toLocaleString()} د.ع
-                          </span>
-                        ))}
-                      </div>
-                      {res.hasPackaging && (
-                        <div className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
-                          أجور تعليب: {Number(res.packagingTotal || 0).toLocaleString()} د.ع
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Cake Molds Details if Mold Present */}
-                  {hasMold && (
-                    <div className="space-y-2 bg-stone-50/90 p-2.5 rounded-xl border border-stone-200">
-                      {resMolds.map((mold, mIdx) => (
-                        <div
-                          key={mold.id || mIdx}
-                          className="space-y-1 pb-1.5 border-b border-dashed border-stone-300 last:border-b-0 last:pb-0"
-                        >
-                          <div className="flex items-center justify-between text-xs font-black text-brand-900">
-                            <span>
-                              {resMolds.length > 1
-                                ? `قالب #${mIdx + 1} (قياس ${mold.cakeSize})`
-                                : `قالب كيك (قياس ${mold.cakeSize})`}
+                    {/* Card Header */}
+                    <div className="flex items-start justify-between gap-2 pt-0.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {res.manualBookingNo && (
+                            <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-gold-100 text-brand-900 border border-gold-300 font-mono">
+                              #{res.manualBookingNo}
                             </span>
-                            {Number(mold.moldPrice) > 0 && (
-                              <span className="font-mono text-[11px] text-stone-700">
-                                {Number(mold.moldPrice).toLocaleString()} {storeSettings.currency}
-                              </span>
+                          )}
+                          <span className="font-mono font-bold text-[11px] text-stone-400">
+                            {res.receiptNumber}
+                          </span>
+                          {res.isDelivery && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 inline-flex items-center gap-1">
+                              <Truck className="w-3 h-3" />
+                              <span>توصيل</span>
+                            </span>
+                          )}
+                          {hasMold && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-900 border border-brand-200">
+                              {resMolds.length > 1
+                                ? `${resMolds.length} قوالب`
+                                : `قياس ${resMolds[0].cakeSize}`}
+                            </span>
+                          )}
+                          {(res.hasSlices || res.reservationType === 'cake_slices' || (res.sliceTiers && res.sliceTiers.length > 0)) && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                              {res.totalPieces} قطعة
+                            </span>
+                          )}
+                          {res.hasPackaging && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              تعليب
+                            </span>
+                          )}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] border inline-flex items-center gap-1 ${dueStatus.badgeClass}`}>
+                            {dueStatus.isUrgent && <Zap className="w-2.5 h-2.5 shrink-0" />}
+                            <span>{dueStatus.label}</span>
+                          </span>
+                        </div>
+
+                        <h4 className="font-black text-stone-900 text-base mt-1.5 truncate">
+                          {res.customerName}
+                        </h4>
+
+                        {res.isDelivery && (
+                          <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-2.5 text-xs text-indigo-950 font-bold space-y-1 mt-2">
+                            <div className="flex items-start gap-1.5">
+                              <Truck className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                              <div>
+                                <span className="text-[10px] text-indigo-600 block font-medium">عنوان التوصيل</span>
+                                <span className="font-bold text-xs">{res.deliveryAddress || 'لم يحدد عنوان'}</span>
+                              </div>
+                            </div>
+                            {res.deliveryPhone && res.deliveryPhone !== res.phone && (
+                              <div className="text-[11px] text-indigo-800 pr-5">
+                                هاتف التوصيل: <span className="font-mono font-bold">{res.deliveryPhone}</span>
+                              </div>
+                            )}
+                            {res.deliveryNotes && (
+                              <div className="text-[10.5px] text-indigo-700 pr-5 font-medium">
+                                ملاحظات: {res.deliveryNotes}
+                              </div>
+                            )}
+                            {Number(res.deliveryFee || 0) > 0 && (
+                              <div className="text-[11px] font-mono font-black text-indigo-950 pr-5 pt-1 border-t border-indigo-200/70 flex justify-between">
+                                <span>أجور التوصيل:</span>
+                                <span>{Number(res.deliveryFee).toLocaleString()} {storeSettings.currency}</span>
+                              </div>
                             )}
                           </div>
+                        )}
 
-                          {mold.writtenText && (
-                            <div className="bg-white p-1.5 rounded-lg border border-warm-200 text-center">
-                              <span className="text-[9px] text-stone-400 block font-sans">العبارة المطلوبة:</span>
-                              <p className="font-black text-brand-950 text-xs font-serif">
-                                "{mold.writtenText}"
-                              </p>
-                            </div>
-                          )}
-
-                          {mold.cakeDesign && (
-                            <div className="bg-amber-50/70 p-1.5 rounded-lg border border-amber-200 text-center">
-                              <span className="text-[9px] text-amber-800 font-bold block font-sans">تفاصيل التصميم والشكل:</span>
-                              <p className="font-black text-amber-950 text-xs">
-                                {mold.cakeDesign}
-                              </p>
-                            </div>
-                          )}
-
-                          {mold.cakeFlavor && (
-                            <div className="text-[10px] text-stone-600 bg-white/60 px-2 py-0.5 rounded-md border border-stone-200">
-                              <strong className="text-stone-700">النكهة:</strong> {mold.cakeFlavor}
-                            </div>
+                        <div className="flex items-center gap-2 text-xs text-stone-500 font-mono mt-1 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <Phone className="w-3.5 h-3.5 text-stone-400" />
+                            <span dir="ltr" className="inline-block">{res.phone}</span>
+                            {res.phone && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenWhatsApp(
+                                    res.phone,
+                                    res.customerName,
+                                    res.manualBookingNo || res.receiptNumber,
+                                    res.pickupDate,
+                                    res.pickupTime,
+                                    res.remainingBalance
+                                  );
+                                }}
+                                title="مراسلة الزبون عبر واتساب"
+                                className="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 transition-colors text-[10px] font-arabic font-bold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                <span>واتساب</span>
+                              </button>
+                            )}
+                          </div>
+                          {res.workerName && (
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-arabic text-stone-600 font-semibold bg-warm-50 px-2 py-0.5 rounded-lg border border-warm-200">
+                              <UserCheck className="w-3 h-3 text-brand-700" />
+                              <span>{res.workerName}</span>
+                            </span>
                           )}
                         </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Financials: Total, Deposit, Remaining */}
-                  <div className="pt-2 border-t border-dashed border-stone-200 flex items-center justify-between text-xs">
-                    <div>
-                      <div className="text-[10px] text-stone-500">الإجمالي:</div>
-                      <div className="font-mono font-bold text-stone-800">
-                        {res.totalCost.toLocaleString()} {storeSettings.currency}
                       </div>
-                    </div>
 
-                    <div>
-                      <div className="text-[10px] text-emerald-700 font-semibold">العربون:</div>
-                      <div className="font-mono font-bold text-emerald-700">
-                        {res.depositPaid.toLocaleString()} {storeSettings.currency}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-[10px] text-rose-700 font-bold">المتبقي:</div>
-                      <div className="font-mono font-black text-rose-700 text-sm">
-                        {res.remainingBalance.toLocaleString()} {storeSettings.currency}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="pt-2 border-t border-stone-200 flex items-center gap-1.5 flex-wrap">
-                    <select
-                      value={res.status}
-                      onChange={(e) => handleStatusChange(res.id, e.target.value)}
-                      className="bg-stone-100 border border-stone-300 rounded-xl px-2 py-1.5 text-xs font-bold text-stone-700 focus:outline-none focus:ring-1 focus:ring-brand-800 cursor-pointer"
-                    >
-                      <option value="قيد التحضير">قيد التحضير</option>
-                      <option value="جاهز">جاهز للتسليم</option>
-                      <option value="تم التسليم">تم التسليم</option>
-                      <option value="ملغي">{isManager ? 'ملغي' : 'ملغي (محمي برمز المدير)'}</option>
-                    </select>
-
-                    {res.status !== 'تم التسليم' && res.remainingBalance > 0 && (
-                      <button
-                        onClick={() => setBalanceCollectionTarget({ res, paymentMethod: 'نقداً' })}
-                        title="تسليم الكيك واستلام المتبقي وتحديد طريقة الدفع (كاش / بطاقة)"
-                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                      <div
+                        className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold border inline-flex items-center gap-1 shrink-0 ${badge.bg}`}
                       >
-                        <PackageCheck className="w-3.5 h-3.5" />
-                        <span>تسليم واستلام ({res.remainingBalance.toLocaleString()})</span>
-                      </button>
+                        <BadgeIcon className="w-3.5 h-3.5" />
+                        <span>{res.status}</span>
+                      </div>
+                    </div>
+
+                    {/* Pickup Schedule Strip */}
+                    <div
+                      className={`px-3 py-2 rounded-xl border text-xs flex justify-between items-center ${
+                        dueStatus.isOverdue
+                          ? 'bg-rose-50/80 border-rose-200 text-rose-900 font-bold'
+                          : dueStatus.isUrgent
+                          ? 'bg-amber-50/80 border-amber-200 text-amber-900 font-bold'
+                          : 'bg-warm-50 border-warm-200 text-stone-700'
+                      }`}
+                    >
+                      <span className="font-bold flex items-center gap-1.5 text-[11px]">
+                        <Clock className={`w-3.5 h-3.5 ${dueStatus.isOverdue ? 'text-rose-600' : dueStatus.isUrgent ? 'text-amber-600' : 'text-brand-700'}`} />
+                        <span>موعد الاستلام</span>
+                      </span>
+                      <span className="text-xs font-black text-brand-900 bg-white px-2.5 py-0.5 rounded-lg border border-warm-200 shadow-2xs">
+                        {formatPickupDateTime(res.pickupDate, res.pickupTime)}
+                      </span>
+                    </div>
+
+                    {/* Cake Slices Breakdown */}
+                    {(res.hasSlices || res.reservationType === 'cake_slices' || res.sliceTiers?.length > 0) && res.sliceTiers?.length > 0 && (
+                      <div className="bg-amber-50/60 p-2.5 rounded-xl border border-amber-200/80 space-y-1.5 text-right">
+                        <div className="text-[11px] font-bold text-amber-900 flex items-center justify-between">
+                          <span>فئات قطع الكيك</span>
+                          <span className="font-mono font-black text-xs">{res.totalPieces} قطعة</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {res.sliceTiers.map((tier, tIdx) => (
+                            <span
+                              key={tIdx}
+                              className="text-[11px] font-mono font-bold bg-white text-stone-800 px-2 py-0.5 rounded-lg border border-amber-200"
+                            >
+                              {tier.quantity} × {Number(tier.tierPrice).toLocaleString()} د.ع
+                            </span>
+                          ))}
+                        </div>
+                        {res.hasPackaging && (
+                          <div className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-block">
+                            أجور تعليب: {Number(res.packagingTotal || 0).toLocaleString()} د.ع
+                          </div>
+                        )}
+                      </div>
                     )}
 
-                    {/* Edit Reservation Button */}
-                    <button
-                      onClick={() => {
-                        setEditingReservation(res);
-                        setIsFormOpen(true);
-                      }}
-                      title="تعديل بيانات وتفاصيل الحجز"
-                      className="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl border border-amber-200 transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>تعديل</span>
-                    </button>
+                    {/* Cake Molds Details */}
+                    {hasMold && (
+                      <div className="space-y-2 bg-warm-50/80 p-3 rounded-xl border border-warm-200/80">
+                        {resMolds.map((mold, mIdx) => (
+                          <div
+                            key={mold.id || mIdx}
+                            className="space-y-1.5 pb-2 border-b border-dashed border-warm-300 last:border-b-0 last:pb-0"
+                          >
+                            <div className="flex items-center justify-between text-xs font-black text-brand-900">
+                              <span>
+                                {resMolds.length > 1
+                                  ? `قالب #${mIdx + 1} (قياس ${mold.cakeSize})`
+                                  : `قالب كيك قياس ${mold.cakeSize}`}
+                              </span>
+                              {Number(mold.moldPrice) > 0 && (
+                                <span className="font-mono text-[11px] text-stone-700">
+                                  {Number(mold.moldPrice).toLocaleString()} {storeSettings.currency}
+                                </span>
+                              )}
+                            </div>
 
-                    {/* Print Options Group: Customer, Kitchen, Both */}
-                    <div className="flex items-center gap-0.5 bg-stone-100 p-0.5 rounded-xl border border-stone-300">
+                            {mold.writtenText && (
+                              <div className="bg-white px-3 py-1.5 rounded-xl border border-warm-200 border-r-4 border-r-gold-400">
+                                <span className="text-[9.5px] text-stone-400 block font-semibold">العبارة على القالب</span>
+                                <p className="font-black text-brand-900 text-xs">
+                                  "{mold.writtenText}"
+                                </p>
+                              </div>
+                            )}
+
+                            {mold.cakeDesign && (
+                              <div className="bg-amber-50/60 px-2.5 py-1.5 rounded-xl border border-amber-200/70">
+                                <span className="text-[9.5px] text-amber-700 font-bold block">التصميم والديكور</span>
+                                <p className="font-bold text-amber-950 text-xs">{mold.cakeDesign}</p>
+                              </div>
+                            )}
+
+                            {mold.cakeFlavor && (
+                              <div className="text-[11px] text-stone-600 bg-white px-2.5 py-1 rounded-lg border border-warm-200/80">
+                                <strong className="text-stone-800">النكهة:</strong> {mold.cakeFlavor}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Clean 3-Column Financial Strip */}
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-warm-50 border border-warm-200/80 text-center">
+                      <div>
+                        <div className="text-[10px] text-stone-500 font-medium">الإجمالي</div>
+                        <div className="font-mono font-bold text-xs text-stone-800 mt-0.5">
+                          {res.totalCost.toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="border-x border-warm-200">
+                        <div className="text-[10px] text-emerald-700 font-semibold">العربون</div>
+                        <div className="font-mono font-bold text-xs text-emerald-700 mt-0.5">
+                          {res.depositPaid.toLocaleString()}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-rose-700 font-bold">المتبقي</div>
+                        <div className="font-mono font-black text-sm text-rose-700 mt-0.5">
+                          {res.remainingBalance.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Toolbar */}
+                    <div className="pt-2 border-t border-warm-100 flex items-center gap-1.5 flex-wrap">
+                      <select
+                        value={res.status}
+                        onChange={(e) => handleStatusChange(res.id, e.target.value)}
+                        className="bg-warm-50 border border-warm-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-stone-700 focus:outline-none focus:border-brand-700 cursor-pointer"
+                      >
+                        <option value="قيد التحضير">قيد التحضير</option>
+                        <option value="جاهز">جاهز للتسليم</option>
+                        <option value="تم التسليم">تم التسليم</option>
+                        <option value="ملغي">{isManager ? 'ملغي' : 'ملغي (برمز المدير)'}</option>
+                      </select>
+
+                      {res.status !== 'تم التسليم' && res.remainingBalance > 0 && (
+                        <button
+                          onClick={() => setBalanceCollectionTarget({ res, paymentMethod: 'نقداً' })}
+                          title="تسليم الكيك واستلام المتبقي"
+                          className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-xs active:scale-95"
+                        >
+                          <PackageCheck className="w-3.5 h-3.5" />
+                          <span>تسليم ({res.remainingBalance.toLocaleString()})</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => {
+                          setEditingReservation(res);
+                          setIsFormOpen(true);
+                        }}
+                        title="تعديل بيانات الحجز"
+                        className="p-1.5 px-2.5 bg-warm-50 hover:bg-amber-50 text-stone-700 hover:text-amber-800 rounded-xl border border-warm-200 hover:border-amber-300 transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>تعديل</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => triggerPrint('reservation', res)}
-                        title="طباعة وصل الزبون الحراري (المالي)"
-                        className="px-2 py-1 rounded-lg hover:bg-white text-stone-700 hover:text-brand-900 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                        title="طباعة وصل الحجز الحراري"
+                        className="px-2.5 py-1.5 rounded-xl bg-warm-50 hover:bg-brand-50 text-stone-700 hover:text-brand-800 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 border border-warm-200 hover:border-brand-300"
                       >
-                        <Printer className="w-3 h-3 text-stone-600" />
-                        <span>وصل الزبون</span>
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>طباعة</span>
                       </button>
 
-                      <span className="text-stone-300 text-xs">|</span>
+                      <div className="flex items-center gap-1 bg-emerald-50 p-0.5 rounded-xl border border-emerald-200">
+                        <button
+                          type="button"
+                          onClick={() => handleSendToStaff(res)}
+                          title="صورة الوصل للكروب"
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 active:scale-95"
+                        >
+                          <Camera className="w-3 h-3" />
+                          <span>صورة</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyForStaff(res)}
+                          title="نسخ نص الحجز"
+                          className="p-1 text-emerald-800 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
 
                       <button
-                        type="button"
-                        onClick={() => triggerPrint('kitchen_ticket', res)}
-                        title="طباعة بون المعمل والإنتاج للشيف (بدون أسعار)"
-                        className="px-2 py-1 rounded-lg hover:bg-amber-100 text-amber-900 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                        onClick={() => handleInitiateDelete(res)}
+                        title="حذف / إلغاء الحجز"
+                        className="mr-auto p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl border border-rose-200/80 transition-colors cursor-pointer"
                       >
-                        <Printer className="w-3 h-3 text-amber-700" />
-                        <span>المعمل</span>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-
-                    {/* WhatsApp Staff Group Receipt Image Button */}
-                    <div className="flex items-center gap-1 bg-emerald-50/90 p-0.5 rounded-xl border border-emerald-300">
-                      <button
-                        type="button"
-                        onClick={() => handleSendToStaff(res)}
-                        title="إرسال صورة وصل الحجز لكروب موظفي المعمل عبر واتساب"
-                        className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shadow-2xs active:scale-95"
-                      >
-                        <Camera className="w-3 h-3 text-emerald-200" />
-                        <span>صورة للكروب 📸</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleCopyForStaff(res)}
-                        title="نسخ نص الحجز بالكامل للحافظة لمشاركته يدوياً بأي برنامج"
-                        className="p-1 text-emerald-800 hover:text-emerald-950 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Copy className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    {/* Delete / Undo Reservation Button (accessible to current shift or Manager PIN) */}
-                    <button
-                      onClick={() => handleInitiateDelete(res)}
-                      title="حذف / إلغاء الحجز واسترداد العربون"
-                      className="mr-auto p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl border border-rose-200 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
 
           {/* Pagination Controls */}
           {filteredReservations.length > visibleCount && (
@@ -788,10 +770,10 @@ export function ReservationsModule() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setVisibleCount(filteredReservations.length)}
+                  onClick={() => startTransition(() => setVisibleCount(filteredReservations.length))}
                   className="px-3.5 py-2 bg-warm-100 hover:bg-warm-200 text-stone-700 rounded-xl text-xs font-bold transition-all border border-warm-300 cursor-pointer active:scale-95"
                 >
-                  <span>عرض الكل ({filteredReservations.length})</span>
+                  <span>تحميل الكل ({filteredReservations.length})</span>
                 </button>
               </div>
             </div>
@@ -933,7 +915,7 @@ export function ReservationsModule() {
           onClose={() => setReceiptImageModalTarget(null)}
           reservation={receiptImageModalTarget}
           storeSettings={storeSettings}
-          initialType="kitchen"
+          initialType="reservation"
         />
       )}
 

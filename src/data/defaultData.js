@@ -496,8 +496,8 @@ export const DEFAULT_RESERVATION_RECEIPT_CONFIG = {
 };
 
 export const DEFAULT_KITCHEN_TICKET_CONFIG = {
-  ticketTitle: 'بون المعمل والإنتاج (للشيف)', // Thermal-safe text, no raw unicode emojis that cause broken boxes
-  showLogo: false, // Hidden by default on kitchen tickets to save paper, but toggleable
+  ticketTitle: 'وصل حجز الكيك',
+  showLogo: false,
   logoContrast: 160,
   logoSize: 48,
   hideAllPrices: true, // Strictly HIDE all prices, totals, deposits, and payment details

@@ -65,7 +65,7 @@ export function EditSalePaymentModal() {
   };
 
   const formattedDate = saleToEdit.date
-    ? new Date(saleToEdit.date).toLocaleDateString('ar-IQ', {
+    ? new Date(saleToEdit.date).toLocaleDateString('ar-IQ-u-nu-latn', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -73,7 +73,7 @@ export function EditSalePaymentModal() {
     : '';
 
   const formattedTime = saleToEdit.date
-    ? new Date(saleToEdit.date).toLocaleTimeString('ar-IQ', {
+    ? new Date(saleToEdit.date).toLocaleTimeString('ar-IQ-u-nu-latn', {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -81,33 +81,35 @@ export function EditSalePaymentModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs select-none animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm select-none animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeEditSaleModal();
       }}
     >
-      <div className="bg-[#FAF8F5] border border-stone-300 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh] animate-scale-up">
+      <div className="bg-[#FAF8F5] border border-warm-300/70 rounded-3xl shadow-elevated max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh] animate-scale-up">
         {/* Header */}
-        <div className="bg-brand-900 text-warm-50 px-5 py-3.5 flex items-center justify-between border-b border-gold-500/30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gold-500/20 text-gold-400 flex items-center justify-center">
+        <div className="bg-gradient-to-l from-brand-900 via-brand-800 to-brand-800 text-white px-5 py-4 flex items-center justify-between border-b border-gold-400/25">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white/10 border border-gold-400/35 text-gold-300 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-sm tracking-wide text-white flex items-center gap-2">
-                <span>تعديل الفاتورة / طريقة الدفع</span>
-                <span className="bg-gold-500/25 text-gold-300 border border-gold-500/40 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                  صلاحية المدير العام
+              <h3 className="font-black text-sm tracking-tight text-white flex items-center gap-2">
+                <span>تعديل طريقة الدفع</span>
+                <span className="bg-gold-500/20 text-gold-200 border border-gold-400/35 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                  صلاحية المدير
                 </span>
               </h3>
-              <p className="text-[11px] text-warm-200">
+              <p className="text-[11px] text-warm-200/80">
                 تصحيح القيود المالية وإعادة ضبط ميزانية الخزينة والكاش
               </p>
             </div>
           </div>
           <button
             onClick={closeEditSaleModal}
-            className="text-warm-300 hover:text-white p-1 rounded-lg hover:bg-brand-800 transition-colors cursor-pointer"
+            className="text-warm-200/80 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -330,7 +332,7 @@ export function EditSalePaymentModal() {
                         </span>
                         <span className="font-mono text-stone-400">
                           {log.timestamp
-                            ? new Date(log.timestamp).toLocaleTimeString('ar-IQ', {
+                            ? new Date(log.timestamp).toLocaleTimeString('ar-IQ-u-nu-latn', {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })

@@ -560,7 +560,7 @@ export function ReceiptInspectorPanel({
             {/* Visibility Toggles */}
             <div className="space-y-2">
               <span className="block text-[11px] font-bold text-stone-700">
-                أقسام الملاحظات المعروضة في الوصولات وبون المعمل:
+                أقسام الملاحظات المعروضة في الوصولات:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label className="flex items-center gap-2 bg-stone-50 p-2.5 rounded-xl border border-stone-200 cursor-pointer text-xs font-bold text-stone-700">

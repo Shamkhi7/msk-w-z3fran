@@ -11,7 +11,7 @@ export function XReportReceipt({ reportData, storeSettings }) {
   const formatDate = (isoString) => {
     if (!isoString) return '-';
     const d = new Date(isoString);
-    return `${d.toLocaleDateString('ar-IQ')} ${d.toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}`;
+    return `${d.toLocaleDateString('ar-IQ-u-nu-latn')} ${d.toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   const directSales = Number(reportData.directSales) || 0;

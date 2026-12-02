@@ -116,7 +116,7 @@ export function UndoExpenseModal({
                 <span>تاريخ ووقت السند:</span>
               </span>
               <span className="font-mono text-stone-700">
-                {formatArabicDateWithDay(expense.date)} • {new Date(expense.date).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })}
+                {formatArabicDateWithDay(expense.date)} • {new Date(expense.date).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
 

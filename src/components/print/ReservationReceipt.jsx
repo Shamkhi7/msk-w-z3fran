@@ -48,6 +48,15 @@ export function ReservationReceipt({ reservation, storeSettings }) {
 
   const headerAlignClass = resCfg.storeHeaderAlign === 'right' ? 'text-right' : 'text-center';
 
+  // Display cake size as "رقم X" instead of "قياس X"
+  const formatCakeNumber = (sizeVal) => {
+    const raw = String(sizeVal || '').trim();
+    if (!raw) return '';
+    if (/^قياس\s*/.test(raw)) return raw.replace(/^قياس\s*/, 'رقم ');
+    if (/^رقم\s*/.test(raw)) return raw;
+    return `رقم ${raw}`;
+  };
+
   return (
     <div className="receipt-container text-black bg-white select-none font-bold" style={typo.containerStyle}>
       {/* Header */}
@@ -83,22 +92,28 @@ export function ReservationReceipt({ reservation, storeSettings }) {
 
         <div
           style={{
-            fontSize: `${resCfg.pickupBannerSize || typo.sizes.body}px`,
+            fontSize: `${resCfg.pickupBannerSize ? Math.min(resCfg.pickupBannerSize, 15) : typo.sizes.body}px`,
             fontWeight: typo.blackWeightCss,
           }}
-          className="border-2 border-black px-3 py-1 mt-1 inline-block bg-white text-black"
+          className="border-b-2 border-black px-2 pb-0.5 mt-1 inline-block text-black"
         >
           {resCfg.ticketTitle || headerTitle}
         </div>
 
         {resCfg.showPhones !== false && (storeSettings.phone || storeSettings.phone2) && (
-          <div style={{ fontSize: `${typo.sizes.small}px` }} className="mt-1 font-mono font-bold text-black">
+          <div style={{ fontSize: `${typo.sizes.small}px` }} dir="ltr" className="mt-1 font-mono font-bold text-black">
             {storeSettings.phone} {storeSettings.phone2 ? `• ${storeSettings.phone2}` : ''}
           </div>
         )}
 
         {resCfg.showAddress !== false && storeSettings.address && (
-          <div style={{ fontSize: `${typo.sizes.small}px` }} className="text-black font-medium">
+          <div
+            style={{
+              fontSize: `${Math.max(11, typo.sizes.small + 1)}px`,
+              fontWeight: typo.blackWeightCss,
+            }}
+            className="text-black font-black mt-0.5"
+          >
             {storeSettings.address}
           </div>
         )}
@@ -106,22 +121,86 @@ export function ReservationReceipt({ reservation, storeSettings }) {
 
       {/* Booking Details */}
       <div style={{ fontSize: `${typo.sizes.sub}px` }} className={`py-2 ${typo.dividerClass} space-y-1 text-black`}>
-        {reservation.manualBookingNo && (
-          <div className="border-2 border-black p-1.5 text-center my-1 bg-white space-y-0.5">
-            <span style={{ fontSize: `${typo.sizes.small}px` }} className="font-bold block">
-              {resCfg.manualTicketLabel || 'رقم الحجز اليدوي:'}
-            </span>
-            <div
-              className="font-mono text-black leading-none"
-              style={{
-                fontSize: `${resCfg.manualTicketSize || 22}px`,
-                fontWeight: resCfg.manualTicketBold !== false ? typo.blackWeightCss : typo.weightCss,
-              }}
-            >
-              #{reservation.manualBookingNo}
-            </div>
+        {/* HERO FRAME 1 OF 3: Booking # + Pickup Schedule */}
+        {(reservation.manualBookingNo || resCfg.showPickupDateTime !== false) && (
+          <div className="border-2 border-black p-1.5 text-center my-1 bg-white space-y-1">
+            {reservation.manualBookingNo && (
+              <div className={resCfg.showPickupDateTime !== false ? 'pb-1 border-b border-dashed border-black' : ''}>
+                <span style={{ fontSize: `${typo.sizes.small}px` }} className="font-bold block">
+                  {resCfg.manualTicketLabel || 'رقم الحجز اليدوي:'}
+                </span>
+                <div
+                  className="font-mono text-black leading-none mt-0.5"
+                  style={{
+                    fontSize: `${resCfg.manualTicketSize || 22}px`,
+                    fontWeight: resCfg.manualTicketBold !== false ? typo.blackWeightCss : typo.weightCss,
+                  }}
+                >
+                  #{reservation.manualBookingNo}
+                </div>
+              </div>
+            )}
+            {resCfg.showPickupDateTime !== false && (
+              <div>
+                <div style={{ fontSize: `${typo.sizes.small}px` }} className="font-black text-black">
+                  {resCfg.pickupHeaderLabel || 'تاريخ ووقت الاستلام:'}
+                </div>
+                <div
+                  className="text-black mt-0.5 leading-tight"
+                  style={{
+                    fontSize: `${resCfg.pickupBannerSize || 17}px`,
+                    fontWeight: resCfg.pickupBannerBold !== false ? typo.blackWeightCss : typo.weightCss,
+                  }}
+                  dir="rtl"
+                >
+                  {formattedSchedule}
+                </div>
+              </div>
+            )}
           </div>
         )}
+
+        {/* Prominent Order Type Strip (Delivery vs In-Store Pickup) */}
+        {reservation.isDelivery ? (
+          <div className="border-y-2 border-black py-1.5 my-1 space-y-0.5">
+            <div
+              className="text-center font-black tracking-wide"
+              style={{ fontSize: `${typo.sizes.body}px`, fontWeight: typo.blackWeightCss }}
+            >
+              ★ طلب توصيل خارجي (دليفري) ★
+            </div>
+            {resCfg.showDeliveryAddress !== false && reservation.deliveryAddress && (
+              <div className="flex justify-between gap-2" style={{ fontSize: `${typo.sizes.small}px` }}>
+                <span className="font-black shrink-0">عنوان التوصيل:</span>
+                <span className="font-bold text-left break-words">{reservation.deliveryAddress}</span>
+              </div>
+            )}
+            {resCfg.showDeliveryAddress !== false && reservation.deliveryPhone && reservation.deliveryPhone !== reservation.phone && (
+              <div className="flex justify-between" style={{ fontSize: `${typo.sizes.small}px` }}>
+                <span className="font-black">هاتف التوصيل:</span>
+                <span dir="ltr" className="font-mono font-bold">{reservation.deliveryPhone}</span>
+              </div>
+            )}
+            {resCfg.showDeliveryAddress !== false && reservation.deliveryNotes && (
+              <div className="flex justify-between gap-2" style={{ fontSize: `${typo.sizes.small}px` }}>
+                <span className="font-black shrink-0">ملاحظات التوصيل:</span>
+                <span className="font-bold text-left break-words">{reservation.deliveryNotes}</span>
+              </div>
+            )}
+            {deliveryFee > 0 && (
+              <div className="flex justify-between" style={{ fontSize: `${typo.sizes.small}px` }}>
+                <span className="font-black">أجور التوصيل:</span>
+                <span className="font-mono font-black">+{deliveryFee.toLocaleString()} {storeSettings.currency}</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex justify-between items-center py-0.5 border-b border-dashed border-black">
+            <span className="font-black">نوع الاستلام:</span>
+            <span className="font-black">استلام من المحل</span>
+          </div>
+        )}
+
         <div className="flex justify-between items-baseline">
           <span className="font-black">{resCfg.systemTicketLabel || 'رقم الحجز بالنظام:'}</span>
           <span className="font-mono font-black" style={{ fontSize: `${resCfg.customerNameSize || typo.sizes.crucial}px` }}>
@@ -143,6 +222,7 @@ export function ReservationReceipt({ reservation, storeSettings }) {
           <div className="flex justify-between items-baseline">
             <span className="font-black">{resCfg.phoneLabel || 'رقم الهاتف:'}</span>
             <span
+              dir="ltr"
               className="font-mono font-black"
               style={{
                 fontSize: `${resCfg.customerPhoneSize || typo.sizes.customerPhone}px`,
@@ -159,84 +239,72 @@ export function ReservationReceipt({ reservation, storeSettings }) {
             <span className="font-bold">{reservation.workerName}</span>
           </div>
         )}
-
-        {/* Clean Delivery Info */}
-        {resCfg.showDeliveryAddress !== false && reservation.isDelivery && (
-          <div style={{ fontSize: `${typo.sizes.small}px` }} className="pt-1 mt-1 border-t border-dashed border-black space-y-0.5">
-            <div className="flex justify-between">
-              <span className="font-black">نوع الاستلام:</span>
-              <span className="font-bold">توصيل خارجي</span>
-            </div>
-            {reservation.deliveryAddress && (
-              <div className="flex justify-between">
-                <span className="font-black">عنوان التوصيل:</span>
-                <span className="font-bold break-words">{reservation.deliveryAddress}</span>
-              </div>
-            )}
-            {reservation.deliveryPhone && reservation.deliveryPhone !== reservation.phone && (
-              <div className="flex justify-between">
-                <span className="font-black">هاتف التوصيل:</span>
-                <span className="font-mono font-bold">{reservation.deliveryPhone}</span>
-              </div>
-            )}
-            {reservation.deliveryNotes && (
-              <div className="flex justify-between">
-                <span className="font-black">ملاحظات التوصيل:</span>
-                <span className="font-bold">{reservation.deliveryNotes}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Prominent Pickup Schedule with Day of Week */}
-        {resCfg.showPickupDateTime !== false && (
-          <div className="border-2 border-black p-1.5 text-center my-1 bg-white">
-            <div style={{ fontSize: `${typo.sizes.small}px` }} className="font-black text-black">
-              {resCfg.pickupHeaderLabel || 'تاريخ ووقت الاستلام:'}
-            </div>
-            <div
-              className="text-black mt-0.5 leading-tight"
-              style={{
-                fontSize: `${resCfg.pickupBannerSize || 17}px`,
-                fontWeight: resCfg.pickupBannerBold !== false ? typo.blackWeightCss : typo.weightCss,
-              }}
-              dir="rtl"
-            >
-              {formattedSchedule}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* SECTION 1: CAKE MOLDS SPECIFICATIONS (IF INCLUDED) */}
       {hasMold && (
         <div style={{ fontSize: `${typo.sizes.sub}px` }} className={`py-2 ${typo.dividerClass} space-y-2 text-black`}>
-          {cakeMolds.map((mold, idx) => (
+          {cakeMolds.map((mold, idx) => {
+            const displayMoldPrice =
+              Number(mold.moldPrice) > 0
+                ? Number(mold.moldPrice)
+                : cakeMolds.length === 1 && !hasSlices && itemsSubtotal > 0
+                ? itemsSubtotal
+                : 0;
+            return (
             <div key={mold.id || idx} className="space-y-1 pb-1.5 border-b border-dashed border-black last:border-b-0 last:pb-0">
+              {/* Mold Price directly ABOVE the specifications header */}
+              {displayMoldPrice > 0 && (
+                <div
+                  className="flex justify-between items-baseline pb-0.5"
+                  style={{ fontSize: `${(resCfg.specsSize || 12) + 1}px`, fontWeight: typo.blackWeightCss }}
+                >
+                  <span>{cakeMolds.length > 1 ? `سعر قالب (${idx + 1}):` : 'سعر القالب:'}</span>
+                  <span className="font-mono font-black whitespace-nowrap">
+                    {displayMoldPrice.toLocaleString()} {storeSettings.currency}
+                  </span>
+                </div>
+              )}
+
+              {/* Clean Underlined Section Header with "رقم X" */}
               <div
-                className="flex justify-between items-center bg-white text-black border-2 border-black px-2 py-1"
+                className="flex justify-between items-center text-black border-b-2 border-black pb-0.5"
                 style={{
                   fontSize: `${(resCfg.specsSize || 12) + 2}px`,
                   fontWeight: typo.blackWeightCss,
                 }}
               >
                 <span>
-                  {cakeMolds.length > 1 ? `القسم 1: مواصفات قالب (${idx + 1}):` : 'القسم 1: مواصفات قالب الكيك:'}
+                  {cakeMolds.length > 1 ? `مواصفات قالب (${idx + 1}):` : 'مواصفات قالب الكيك:'}
                 </span>
-                <span>قياس {mold.cakeSize}</span>
+                <span>{formatCakeNumber(mold.cakeSize)}</span>
               </div>
 
-              {Number(mold.moldPrice) > 0 && (
-                <div className="flex justify-between font-bold" style={{ fontSize: `${typo.sizes.small}px` }}>
-                  <span>سعر القالب:</span>
-                  <span className="font-mono font-black">
-                    {Number(mold.moldPrice).toLocaleString()} {storeSettings.currency}
+              {/* Design / Specifications directly below the cake number (no "تفاصيل الشكل والتصميم" label) */}
+              {mold.cakeDesign && resCfg.showDesign !== false && (
+                <div
+                  className="text-black break-words pt-0.5 leading-snug"
+                  style={{
+                    fontSize: `${resCfg.specsSize || 12}px`,
+                    fontWeight: resCfg.specsBold !== false ? typo.blackWeightCss : typo.weightCss,
+                  }}
+                >
+                  {mold.cakeDesign}
+                </div>
+              )}
+
+              {mold.cakeFlavor && resCfg.showFlavor !== false && (
+                <div className="pt-0.5" style={{ fontSize: `${resCfg.specsSize || 12}px` }}>
+                  <span className="font-black">{resCfg.flavorLabel || 'نكهة وحشوة القالب:'} </span>
+                  <span style={{ fontWeight: resCfg.specsBold !== false ? typo.blackWeightCss : typo.weightCss }}>
+                    {mold.cakeFlavor}
                   </span>
                 </div>
               )}
 
+              {/* HERO FRAME 2 OF 3: Cake Inscription */}
               {mold.writtenText && resCfg.showWrittenText !== false && (
-                <div className="border-2 border-black p-1 text-center my-1 bg-white">
+                <div className="border-2 border-black p-1.5 text-center my-1 bg-white">
                   <span style={{ fontSize: `${typo.sizes.small}px` }} className="font-black block">
                     {resCfg.inscriptionLabel || 'العبارة المطلوبة على القالب:'}
                   </span>
@@ -251,34 +319,9 @@ export function ReservationReceipt({ reservation, storeSettings }) {
                   </div>
                 </div>
               )}
-
-              {mold.cakeDesign && resCfg.showDesign !== false && (
-                <div className="border-2 border-black p-1 text-center my-1 bg-white">
-                  <span style={{ fontSize: `${typo.sizes.small}px` }} className="font-black block">
-                    {resCfg.designLabel || 'تفاصيل الشكل والتصميم:'}
-                  </span>
-                  <div
-                    className="mt-0.5 text-black break-words"
-                    style={{
-                      fontSize: `${resCfg.specsSize || 12}px`,
-                      fontWeight: resCfg.specsBold !== false ? typo.blackWeightCss : typo.weightCss,
-                    }}
-                  >
-                    {mold.cakeDesign}
-                  </div>
-                </div>
-              )}
-
-              {mold.cakeFlavor && resCfg.showFlavor !== false && (
-                <div className="pt-0.5" style={{ fontSize: `${resCfg.specsSize || 12}px` }}>
-                  <span className="font-black">{resCfg.flavorLabel || 'نكهة وحشوة القالب:'} </span>
-                  <span style={{ fontWeight: resCfg.specsBold !== false ? typo.blackWeightCss : typo.weightCss }}>
-                    {mold.cakeFlavor}
-                  </span>
-                </div>
-              )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -286,10 +329,10 @@ export function ReservationReceipt({ reservation, storeSettings }) {
       {hasSlices && (
         <div style={{ fontSize: `${typo.sizes.sub}px` }} className={`py-2 ${typo.dividerClass} space-y-1 text-black`}>
           <div
-            className="flex justify-between items-center bg-white text-black border-2 border-black px-2 py-1 font-black"
+            className="flex justify-between items-center text-black border-b-2 border-black pb-0.5 font-black"
             style={{ fontSize: `${(resCfg.specsSize || 12) + 2}px` }}
           >
-            <span>القسم 2: تفاصيل القطع الإضافية والتعليب:</span>
+            <span>تفاصيل القطع الإضافية والتعليب:</span>
             <span>{reservation.totalPieces} قطعة</span>
           </div>
 
@@ -364,17 +407,11 @@ export function ReservationReceipt({ reservation, storeSettings }) {
         </div>
       )}
 
-      {/* SECTION 3: FINANCIALS & BALANCE */}
+      {/* FINAL SECTION: FINANCIALS & BALANCE (NO SECTION TITLE) */}
       <div
         style={{ fontSize: `${typo.sizes.body}px` }}
         className={`py-2 ${typo.dividerClass} space-y-1 text-black`}
       >
-        <div
-          className="font-black border-b border-dashed border-black pb-0.5 text-center"
-          style={{ fontSize: `${typo.sizes.sub}px` }}
-        >
-          القسم 3: الحسابات والمالية والمتبقي
-        </div>
         <div className="flex justify-between">
           <span>مجموع المواد:</span>
           <span className="font-mono font-bold">{itemsSubtotal.toLocaleString()} {storeSettings.currency}</span>
@@ -390,40 +427,41 @@ export function ReservationReceipt({ reservation, storeSettings }) {
           <span className="font-mono font-bold">{totalDue.toLocaleString()} {storeSettings.currency}</span>
         </div>
 
-        {/* Deposit Paid Row with Highlighting */}
-        <div
-          className={`flex justify-between items-center ${
-            resCfg.highlightDeposit ? 'bg-stone-100 p-1 border border-black rounded-xs' : ''
-          }`}
-          style={{
-            fontSize: `${resCfg.depositSize || 15}px`,
-          }}
-        >
-          <span className="font-black">
-            العربون المدفوع{reservation.depositPaymentMethod === 'بطاقة' ? ' (إلكتروني / بطاقة)' : ' (نقداً)'}:
-          </span>
-          <span className="font-mono font-bold">{depositPaid.toLocaleString()} {storeSettings.currency}</span>
-        </div>
-
-        {/* Remaining Balance Row with Highlighting */}
-        <div
-          className={`flex justify-between items-baseline pt-1.5 border-t-2 border-black font-black ${
-            resCfg.highlightRemaining ? 'bg-stone-100 p-1 mt-1 border-2 border-black rounded-xs' : ''
-          }`}
-          style={{
-            fontSize: `${resCfg.remainingBalanceSize || 18}px`,
-            fontWeight: typo.blackWeightCss,
-          }}
-        >
-          <span>المتبقي عند الاستلام:</span>
-          <span
-            className="font-mono"
-            style={{ fontSize: `${resCfg.remainingBalanceSize || 18}px`, fontWeight: typo.blackWeightCss }}
+        {/* HERO FRAME 3 OF 3: Deposit Paid & Remaining Balance */}
+        <div className="border-2 border-black p-1.5 mt-1 bg-white space-y-1">
+          <div
+            className={`flex justify-between items-center ${
+              resCfg.highlightDeposit ? 'bg-stone-100 px-1 py-0.5 rounded-xs' : ''
+            }`}
+            style={{
+              fontSize: `${resCfg.depositSize || 15}px`,
+            }}
           >
-            {remainingDue.toLocaleString()} {storeSettings.currency}
-          </span>
+            <span className="font-black">
+              العربون المدفوع{reservation.depositPaymentMethod === 'بطاقة' ? ' (بطاقة)' : ' (نقداً)'}:
+            </span>
+            <span className="font-mono font-bold whitespace-nowrap">{depositPaid.toLocaleString()} {storeSettings.currency}</span>
+          </div>
+
+          <div
+            className={`flex justify-between items-baseline pt-1 border-t border-dashed border-black font-black ${
+              resCfg.highlightRemaining ? 'bg-stone-100 px-1 py-0.5 rounded-xs' : ''
+            }`}
+            style={{
+              fontSize: `${resCfg.remainingBalanceSize || 18}px`,
+              fontWeight: typo.blackWeightCss,
+            }}
+          >
+            <span>المتبقي عند الاستلام:</span>
+            <span
+              className="font-mono whitespace-nowrap"
+              style={{ fontSize: `${resCfg.remainingBalanceSize || 18}px`, fontWeight: typo.blackWeightCss }}
+            >
+              {remainingDue.toLocaleString()} {storeSettings.currency}
+            </span>
+          </div>
         </div>
-        <div style={{ fontSize: `${typo.sizes.small}px` }} className="font-bold italic leading-snug">
+        <div style={{ fontSize: `${typo.sizes.small}px` }} className="font-bold italic leading-snug pt-0.5">
           {numberToArabicWords(remainingDue, storeSettings.currency === 'د.ع' ? 'دينار عراقي' : storeSettings.currency)}
         </div>
       </div>

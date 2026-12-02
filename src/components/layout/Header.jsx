@@ -11,6 +11,9 @@ import {
   ShieldCheck,
   UserCheck,
   BarChart3,
+  Sun,
+  Moon,
+  Sparkles,
   LogOut,
   Users,
 } from 'lucide-react';
@@ -20,7 +23,7 @@ import { CustomerDirectoryModal } from '../customers/CustomerDirectoryModal';
 
 /**
  * Role-Conditional Live Date & Time Widget (Cashier Only)
- * Self-contained component to isolate 1-second interval re-renders from POS catalog & cart.
+ * Isolated component so 1-second ticks never re-render POS catalog or cart.
  */
 function CashierLiveDateTime() {
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -46,21 +49,30 @@ function CashierLiveDateTime() {
 
   return (
     <div
-      className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-brand-950/70 border border-gold-500/30 text-xs shadow-inner shrink-0 select-none animate-fade-in"
+      className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-warm-100/90 border border-warm-300/70 text-xs shadow-2xs shrink-0 select-none animate-fade-in"
       title={`الوقت والتاريخ المباشر: ${timeStr} | ${dateStr}`}
     >
-      <Clock className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-      <span className="font-mono font-bold text-gold-200 text-xs sm:text-[13px]">{timeStr}</span>
-      <span className="text-gold-500/40 text-[11px] font-sans font-bold">|</span>
-      <span className="font-mono font-bold text-warm-200 text-xs sm:text-[12px]">{dateStr}</span>
+      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+      <Clock className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+      <span className="font-mono font-bold text-brand-900 text-[13px]">{timeStr}</span>
+      <span className="w-[1px] h-3.5 bg-warm-300" />
+      <span className="font-mono font-semibold text-stone-600 text-[12px]">{dateStr}</span>
     </div>
   );
 }
 
-export function Header({ activeTab, setActiveTab, onOpenSettings, onOpenWelcome }) {
+const TAB_META = {
+  pos: { title: 'نقطة البيع المباشر', subtitle: 'إصدار الفواتير السريعة والطلبات المتعددة', icon: ShoppingBag },
+  reservations: { title: 'سجل حجوزات الكيك', subtitle: 'إدارة طلبيات الكيك المخصصة ومواعيد التسليم', icon: CalendarDays },
+  expenses: { title: 'سجل الصرفيات اليومية', subtitle: 'توثيق سندات الصرف والمصروفات التشغيلية', icon: Receipt },
+  treasury: { title: 'خزينة الصندوق والإغلاق', subtitle: 'مطابقة النقد والورديات وتقارير X / Z', icon: Wallet },
+  reports: { title: 'التقارير وحركة الأصناف', subtitle: 'تحليل المبيعات وساعات الذروة والدفع الإلكتروني', icon: BarChart3 },
+  settings: { title: 'إعدادات المنظومة والطباعة', subtitle: 'تخصيص الوصولات الحرارية 80mm والأمان والهوية', icon: Settings },
+};
+
+export function Header({ activeTab, setActiveTab, onOpenWelcome }) {
   const {
     storeSettings,
-    dailyTreasury,
     reservations,
     cartSummary,
     activeCashier,
@@ -74,9 +86,12 @@ export function Header({ activeTab, setActiveTab, onOpenSettings, onOpenWelcome 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
 
   // Sync fullscreen state with both Electron desktop app and web browser
-  React.useEffect(() => {
+  useEffect(() => {
     if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.onFullscreenChange === 'function') {
       const unsub = window.electronAPI.onFullscreenChange((isFs) => setIsFullscreen(isFs));
       return () => {
@@ -97,11 +112,21 @@ export function Header({ activeTab, setActiveTab, onOpenSettings, onOpenWelcome 
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
       setIsFullscreen(true);
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
+  const toggleTheme = () => {
+    const next = !isDark;
+    setIsDark(next);
+    if (next) {
+      document.documentElement.classList.add('dark');
+      try { localStorage.setItem('mz_pos_theme', 'dark'); } catch {}
     } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-        setIsFullscreen(false);
-      }
+      document.documentElement.classList.remove('dark');
+      try { localStorage.setItem('mz_pos_theme', 'light'); } catch {}
     }
   };
 
@@ -109,235 +134,202 @@ export function Header({ activeTab, setActiveTab, onOpenSettings, onOpenWelcome 
     (r) => r.status === 'قيد التحضير' || r.status === 'جاهز'
   ).length;
 
-  // Core operational navigation tabs (Role-filtered: reports only for managers)
-  const coreNavItems = [
-    {
-      id: 'pos',
-      label: 'نقطة البيع',
-      shortLabel: 'البيع',
-      icon: ShoppingBag,
-      badge: cartSummary.itemCount > 0 ? cartSummary.itemCount : null,
-      badgeColor: 'bg-gold-500 text-brand-950',
-    },
-    {
-      id: 'reservations',
-      label: 'الحجوزات',
-      shortLabel: 'الحجوزات',
-      icon: CalendarDays,
-      badge:
-        urgentReservationsCount > 0
-          ? `${urgentReservationsCount} عاجل ⚡`
-          : pendingReservationsCount > 0
-          ? pendingReservationsCount
-          : null,
-      badgeColor:
-        urgentReservationsCount > 0
-          ? 'bg-rose-600 text-white animate-pulse font-black ring-1 ring-white/60'
-          : 'bg-rose-600 text-white',
-    },
-    {
-      id: 'expenses',
-      label: 'الصرفيات',
-      shortLabel: 'الصرفيات',
-      icon: Receipt,
-      badge: null,
-    },
+  const mobileNavItems = [
+    { id: 'pos', label: 'البيع', icon: ShoppingBag, badge: cartSummary.itemCount || null },
+    { id: 'reservations', label: 'الحجوزات', icon: CalendarDays, badge: urgentReservationsCount || pendingReservationsCount || null },
+    { id: 'expenses', label: 'الصرفيات', icon: Receipt, badge: null },
+    { id: 'treasury', label: 'الصندوق', icon: Wallet, badge: null },
     ...(isManager
       ? [
-          {
-            id: 'reports',
-            label: 'حركة الأصناف',
-            shortLabel: 'الأصناف',
-            icon: BarChart3,
-            badge: null,
-          },
-          {
-            id: 'settings',
-            label: 'الإعدادات',
-            shortLabel: 'الإعدادات',
-            icon: Settings,
-            badge: null,
-          },
+          { id: 'reports', label: 'الأصناف', icon: BarChart3, badge: null },
+          { id: 'settings', label: 'الإعدادات', icon: Settings, badge: null },
         ]
       : []),
   ];
 
-  return (
-    <header className="bg-brand-800 text-white border-b-2 border-brand-900 shadow-md sticky top-0 z-30 select-none">
-      <div className="w-full px-2 sm:px-3 py-1 sm:py-1.5 flex items-center justify-between gap-1 sm:gap-2 overflow-x-hidden">
-        {/* Right Side: Boutique Brand Identity */}
-        <div
-          onClick={onOpenWelcome}
-          className="flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer group"
-          title="العودة لشاشة الترحيب"
-        >
-          <div className="w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-xl bg-brand-950 border border-gold-500/50 flex items-center justify-center shadow-inner shrink-0 overflow-hidden group-hover:border-gold-300 transition-all p-0.5">
-            <img
-              src="./logo.png"
-              alt="مسك وزعفران"
-              className="w-full h-full object-contain transform group-hover:scale-110 transition-transform"
-            />
-          </div>
-          <div>
-            <div className="flex items-center gap-1">
-              <h1 className="font-black text-xs sm:text-sm lg:text-base tracking-tight leading-none text-warm-50 whitespace-nowrap group-hover:text-gold-200 transition-colors">
-                {storeSettings.storeNameAr}
-              </h1>
-              <span className="text-[9px] px-1 py-0.2 rounded bg-brand-950 text-gold-400 font-bold border border-gold-500/30 hidden md:inline-block">
-                POS
-              </span>
-            </div>
-            <p className="text-[9.5px] text-warm-200 font-sans tracking-wide leading-tight hidden xl:block">
-              {storeSettings.storeNameEn} • حلويات ملكية
-            </p>
-          </div>
-        </div>
+  const currentMeta = TAB_META[activeTab] || TAB_META.pos;
+  const ActiveIcon = currentMeta.icon;
 
-        {/* Center: Primary Navigation Tabs & Cashier Live Date/Time Widget */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <nav className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {coreNavItems.map((item) => {
+  return (
+    <>
+      <header className="atelier-glass border-b border-warm-200/90 sticky top-0 z-20 select-none shrink-0">
+      <div className="w-full px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2 sm:gap-4">
+        {/* Right Side: Active View Identity (Desktop) & Brand Title */}
+        <div className="flex items-center gap-3 min-w-0">
+          {/* Mobile Brand Logo (when rail is hidden) */}
+          <button
+            type="button"
+            onClick={onOpenWelcome}
+            className="md:hidden w-9 h-9 rounded-xl bg-brand-900 border border-gold-400/50 p-1 flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <img src="./logo.png" alt="مسك وزعفران" className="w-full h-full object-contain" />
+          </button>
+
+          <div className="hidden md:flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/70 text-brand-800 flex items-center justify-center shrink-0 shadow-2xs">
+              <ActiveIcon className="w-[18px] h-[18px]" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-black text-sm lg:text-[15px] text-stone-900 tracking-tight leading-none truncate">
+                  {currentMeta.title}
+                </h1>
+                <span className="hidden xl:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold-50 text-amber-800 border border-gold-400/70">
+                  <Sparkles className="w-2.5 h-2.5 text-gold-600" />
+                  {storeSettings.storeNameAr || 'مسك وزعفران'}
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500 font-medium truncate mt-0.5 hidden lg:block">
+                {currentMeta.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile Compact Nav */}
+          <nav className="flex md:hidden items-center gap-1 overflow-x-auto no-scrollbar">
+            {mobileNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative px-2 sm:px-2.5 py-1.2 sm:py-1.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                  className={`px-2 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-warm-50 text-brand-900 shadow-md font-black translate-y-[-1px]'
-                      : 'text-warm-100 hover:bg-brand-700/70 hover:text-white'
+                      ? 'bg-brand-800 text-white shadow-xs'
+                      : 'text-stone-600 hover:bg-warm-100'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-brand-800' : 'text-gold-400'} shrink-0`} />
-                  <span className="whitespace-nowrap">{item.label}</span>
-
-                  {item.badge !== null && (
-                    <span
-                      className={`text-[10px] font-black font-mono px-1.5 py-0.2 rounded-full leading-tight shadow-sm shrink-0 ${item.badgeColor}`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
+        </div>
 
-          {/* Role-Conditional Live Date & Time Widget: Cashier Only */}
+        {/* Center-Left: Role-Conditional Live Date & Time Widget (Cashier Only) */}
+        <div className="flex items-center justify-center">
           {!isManager && <CashierLiveDateTime />}
         </div>
 
-        {/* Left Side: Cashier Profile Badge, Treasury Action Button, and Utilities */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {/* Cashier / Manager Profile Badge (Click to switch cashier or shift) */}
-          <button
-            onClick={() => setIsRoleModalOpen(true)}
-            title="إدارة وردية العمل (الشفت) وتبديل الكاشير أو وضع المدير"
-            className={`px-2 py-1.2 sm:py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              isManager
-                ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/80 shadow-xs'
-                : 'bg-brand-950/80 border-gold-500/40 text-gold-300 hover:bg-brand-950 shadow-xs'
-            }`}
-          >
-            {isManager ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="whitespace-nowrap">المدير العام</span>
-              </>
-            ) : (
-              <>
-                <UserCheck className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-                <span className="max-w-[70px] truncate whitespace-nowrap">{activeCashier || 'كاشير'}</span>
-              </>
-            )}
-            <span
-              onClick={(e) => {
-                e.stopPropagation();
-                switchShift(activeShiftType === 'صباحي' ? 'مسائي' : 'صباحي');
-              }}
-              title="نقر سريع: تبديل الشفت مؤقتاً (لفاتورة واحدة فقط ثم العودة تلقائياً بعد البيع)"
-              className={`text-[10px] px-2 py-0.5 rounded-lg font-black flex items-center gap-1 shrink-0 transition-transform active:scale-95 cursor-pointer hover:opacity-95 ${
-                activeShiftType === 'صباحي'
-                  ? 'bg-amber-400/30 text-amber-200 border border-amber-400/50'
-                  : 'bg-indigo-400/30 text-indigo-200 border border-indigo-400/50'
-              } ${isSingleInvoiceShiftOverride ? 'ring-2 ring-gold-400 animate-pulse' : ''}`}
+        {/* Left Side: Profile & Shift Control Cluster + Utilities */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Unified Cashier / Manager & Shift Control Capsule */}
+          <div className="flex items-center p-1 rounded-2xl bg-warm-100/90 border border-warm-300/70 shadow-2xs gap-1">
+            <button
+              type="button"
+              onClick={() => setIsRoleModalOpen(true)}
+              title="إدارة وردية العمل (الشفت) وتبديل الكاشير أو وضع المدير"
+              className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                isManager
+                  ? 'bg-emerald-700 text-white shadow-xs hover:bg-emerald-800'
+                  : 'bg-white text-brand-900 border border-warm-200/80 shadow-2xs hover:bg-brand-50'
+              }`}
             >
-              <span>{activeShiftType === 'صباحي' ? '☀️' : '🌙'}</span>
+              {isManager ? (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <span className="whitespace-nowrap font-black">المدير العام</span>
+                </>
+              ) : (
+                <>
+                  <UserCheck className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                  <span className="max-w-[85px] truncate whitespace-nowrap font-bold">
+                    {activeCashier || 'كاشير'}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {/* Quick Single-Invoice Shift Toggle Pill */}
+            <button
+              type="button"
+              onClick={() => switchShift(activeShiftType === 'صباحي' ? 'مسائي' : 'صباحي')}
+              title="نقر سريع: تبديل الشفت مؤقتاً (لفاتورة واحدة فقط ثم العودة تلقائياً)"
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-black flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
+                activeShiftType === 'صباحي'
+                  ? 'bg-amber-100/90 text-amber-900 border border-amber-300/80 hover:bg-amber-200/80'
+                  : 'bg-indigo-100/90 text-indigo-900 border border-indigo-300/80 hover:bg-indigo-200/80'
+              } ${isSingleInvoiceShiftOverride ? 'ring-2 ring-gold-500 animate-pulse' : ''}`}
+            >
+              {activeShiftType === 'صباحي' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              )}
               <span className="whitespace-nowrap">{activeShiftType}</span>
               {isSingleInvoiceShiftOverride && (
-                <span className="text-[9px] bg-gold-400 text-stone-950 px-1 py-0.2 rounded font-black shadow-2xs">
-                  مؤقت ⚡
+                <span className="text-[9px] bg-gold-500 text-white px-1.5 py-0.2 rounded-full font-black">
+                  مؤقت
                 </span>
-              )}
-            </span>
-          </button>
-
-          {/* Compact Fast Switch / Handover Button */}
-          <button
-            onClick={onOpenWelcome}
-            title="تبديل الشفت / تسجيل خروج وتسليم المنظومة لكاشير آخر"
-            className="px-2 py-1.2 sm:py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 hover:text-white text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-xs shrink-0 active:scale-95"
-          >
-            <LogOut className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="hidden xl:inline whitespace-nowrap">تبديل الشفت / خروج</span>
-            <span className="xl:hidden whitespace-nowrap">تبديل</span>
-          </button>
-
-          {/* Action Button: [الزبائن] - مخصص للمدير فقط */}
-          {isManager && (
-            <button
-              onClick={() => setIsCustomerModalOpen(true)}
-              title="سجل ودليل الزبائن الدائمين ومتابعة مشترياتهم وتفضيلاتهم (صلاحية المدير فقط)"
-              className="px-2 sm:px-2.5 py-1.2 sm:py-1.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all cursor-pointer border shrink-0 whitespace-nowrap bg-brand-950/80 hover:bg-brand-950 text-warm-100 border-gold-500/40 hover:text-white shadow-xs active:scale-95"
-            >
-              <Users className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-              <span className="whitespace-nowrap">الزبائن</span>
-            </button>
-          )}
-
-          {/* Action Button: [الصندوق] */}
-          <button
-            onClick={() => setActiveTab('treasury')}
-            title="فتح وحدة الخزينة وتصفير الصندوق ومطابقة الحسابات"
-            className={`px-2 sm:px-2.5 py-1.2 sm:py-1.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-1.5 transition-all cursor-pointer border shrink-0 whitespace-nowrap ${
-              activeTab === 'treasury'
-                ? 'bg-warm-50 text-brand-900 border-white shadow-md font-black translate-y-[-1px]'
-                : 'bg-brand-950/80 hover:bg-brand-950 text-warm-100 border-gold-500/40 hover:text-white shadow-xs'
-            }`}
-          >
-            <Wallet className={`w-3.5 h-3.5 ${activeTab === 'treasury' ? 'text-brand-800' : 'text-gold-400'} shrink-0`} />
-            <span className="whitespace-nowrap">الصندوق</span>
-          </button>
-
-          {/* Utility Controls */}
-          <div className="flex items-center gap-0.5 sm:gap-1 border-r border-brand-700/60 pr-1 mr-0.5 shrink-0">
-            <button
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'تصغير الشاشة (F11)' : 'ملء الشاشة بالكامل (F11)'}
-              className="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-lg bg-brand-700/60 hover:bg-brand-700 flex items-center justify-center text-warm-200 hover:text-white transition-colors cursor-pointer shrink-0"
-            >
-              {isFullscreen ? (
-                <Minimize className="w-3.5 h-3.5 text-gold-400" />
-              ) : (
-                <Maximize className="w-3.5 h-3.5 text-gold-400" />
               )}
             </button>
           </div>
+
+          {/* Mobile-only Customer & Exit buttons */}
+          {isManager && (
+            <button
+              type="button"
+              onClick={() => setIsCustomerModalOpen(true)}
+              title="سجل الزبائن"
+              className="md:hidden w-8 h-8 rounded-xl bg-warm-100 hover:bg-warm-200 border border-warm-300/70 flex items-center justify-center text-stone-700 cursor-pointer"
+            >
+              <Users className="w-4 h-4" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenWelcome}
+            title="تبديل الشفت / خروج"
+            className="md:hidden w-8 h-8 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300/70 flex items-center justify-center text-amber-800 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+
+          {/* Theme Mode Toggle (Porcelain Light / Velvet Dark) */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? 'التبديل للوضع النهاري الفاخر (Porcelain)' : 'التبديل للوضع الليلي المخملي (Velvet Dark)'}
+            className="w-9 h-9 rounded-xl bg-warm-100/90 hover:bg-warm-200 border border-warm-300/70 flex items-center justify-center text-stone-700 hover:text-brand-800 transition-all cursor-pointer shrink-0 active:scale-95"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-gold-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-brand-800" />
+            )}
+          </button>
+
+          {/* Fullscreen Toggle */}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'تصغير الشاشة (F11)' : 'ملء الشاشة بالكامل (F11)'}
+            className="w-9 h-9 rounded-xl bg-warm-100/90 hover:bg-warm-200 border border-warm-300/70 flex items-center justify-center text-stone-700 hover:text-brand-800 transition-all cursor-pointer shrink-0 active:scale-95"
+          >
+            {isFullscreen ? (
+              <Minimize className="w-4 h-4" />
+            ) : (
+              <Maximize className="w-4 h-4" />
+            )}
+          </button>
         </div>
       </div>
+      </header>
 
-      {/* Role & Shift Switching Modal */}
+      {/* Role & Shift Switching Modal (Rendered outside backdrop-filter header) */}
       <RoleSwitchModal
         isOpen={isRoleModalOpen}
         onClose={() => setIsRoleModalOpen(false)}
       />
 
-      {/* Customer Directory Modal */}
+      {/* Mobile Customer Directory Modal */}
       <CustomerDirectoryModal
         isOpen={isCustomerModalOpen}
         onClose={() => setIsCustomerModalOpen(false)}
       />
-    </header>
+    </>
   );
 }

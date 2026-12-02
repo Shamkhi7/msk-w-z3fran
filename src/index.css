@@ -3,15 +3,43 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --surface-canvas: #FAF8F5;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #FDFBF7;
+    --border-hairline: rgba(128, 96, 64, 0.15);
+    --ink-primary: #1C1917;
+    --ink-secondary: #57534E;
+    --ink-muted: #78716C;
+  }
+
+  html.dark {
+    --surface-canvas: #120E10;
+    --surface-card: #1C1719;
+    --surface-subtle: #161214;
+    --border-hairline: rgba(255, 240, 230, 0.08);
+    --ink-primary: #F5EFEA;
+    --ink-secondary: #C4B8B4;
+    --ink-muted: #8D807C;
+    color-scheme: dark;
+  }
+
   html, body {
     height: 100%;
     width: 100%;
     overflow-x: hidden !important;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
   }
 
   body {
-    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   }
 
   /* Adaptive root rem scaling for POS monitors & compact screens */
@@ -49,20 +77,218 @@
     pointer-events: auto !important;
   }
 
-  /* Custom subtle scrollbars */
+  /* Refined tabular numbers in UI instead of harsh Courier/Consolas monospace */
+  #app-screen-root .font-mono:not(.receipt-container):not(.receipt-container *) {
+    font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* Custom refined scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #f1ede4;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
     background: #c7a77b;
-    border-radius: 4px;
+    border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: #800020;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: rgba(234, 179, 8, 0.28);
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(234, 179, 8, 0.5);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bg-canvas {
+    background-color: var(--surface-canvas);
+  }
+
+  .atelier-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-hairline);
+    box-shadow: 0 1px 2px rgba(39, 4, 14, 0.04), 0 6px 18px -6px rgba(39, 4, 14, 0.07);
+  }
+
+  .atelier-glass {
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  html.dark .atelier-glass {
+    background: rgba(24, 19, 21, 0.88);
+  }
+
+  .animate-fade-in {
+    animation: mzFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-scale-up {
+    animation: mzScaleUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-slide-up {
+    animation: mzSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-shake {
+    animation: mzShake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  /* iPhone / Android Home-Screen Jiggle Mode animations */
+  .animate-app-jiggle-a {
+    animation: mzAppJiggleA 0.27s ease-in-out infinite alternate;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  .animate-app-jiggle-b {
+    animation: mzAppJiggleB 0.29s ease-in-out infinite alternate;
+    transform-origin: center center;
+    will-change: transform;
+  }
+}
+
+/* Dark mode canvas & translucent surface overrides for redesigned Royal Saffron Atelier shell */
+:where(html.dark) .bg-\[\#FAF8F5\]:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-\[\#F5F0E8\]:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: #120E10 !important;
+}
+:where(html.dark) .bg-\[\#EAE3D8\]:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: #191416 !important;
+}
+:where(html.dark) .bg-white\/95:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-white\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-white\/75:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-white\/60:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(28, 23, 25, 0.94) !important;
+}
+:where(html.dark) .bg-warm-50\/60:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-50\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-50\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-50\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(36, 30, 32, 0.92) !important;
+}
+:where(html.dark) .bg-warm-100\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-100\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-200\/75:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-warm-200\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(44, 37, 39, 0.92) !important;
+}
+:where(html.dark) .bg-stone-200\/75:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-stone-200\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(30, 25, 27, 0.95) !important;
+}
+:where(html.dark) .bg-amber-100\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-amber-50\/60:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-gold-50:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-gold-100:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(217, 158, 38, 0.16) !important;
+}
+:where(html.dark) .bg-indigo-100\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-indigo-50:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-indigo-50\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+}
+:where(html.dark) .bg-emerald-50\/60:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-emerald-50\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+:where(html.dark) .bg-rose-50\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+:where(html.dark) .bg-brand-50\/45:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-brand-50\/35:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-brand-50\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .bg-brand-50\/75:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(128, 0, 32, 0.26) !important;
+}
+:where(html.dark) .free-grid-empty-slot:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  background-color: rgba(255, 240, 230, 0.04) !important;
+  border-color: rgba(255, 240, 230, 0.14) !important;
+}
+:where(html.dark) .border-warm-200\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .border-warm-200\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .border-warm-200\/90:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .border-warm-300\/70:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)),
+:where(html.dark) .border-warm-300\/80:not(:where(.light-scope, .light-scope *, .receipt-container, .receipt-container *)) {
+  border-color: rgba(255, 240, 230, 0.1) !important;
+}
+
+@keyframes mzFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mzScaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes mzSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes mzShake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+
+@keyframes mzAppJiggleA {
+  0% {
+    transform: rotate(-0.85deg) translate3d(0, -0.5px, 0);
+  }
+  100% {
+    transform: rotate(0.85deg) translate3d(0, 0.5px, 0);
+  }
+}
+
+@keyframes mzAppJiggleB {
+  0% {
+    transform: rotate(0.8deg) translate3d(0, 0.5px, 0);
+  }
+  100% {
+    transform: rotate(-0.8deg) translate3d(0, -0.5px, 0);
   }
 }
 
@@ -172,5 +398,3 @@
     color: #000 !important;
   }
 }
-
-

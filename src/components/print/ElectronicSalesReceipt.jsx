@@ -27,12 +27,12 @@ export function ElectronicSalesReceipt({ reportData, storeSettings }) {
   } = reportData;
 
   const dateObj = printedAt ? new Date(printedAt) : new Date();
-  const formattedDate = dateObj.toLocaleDateString('ar-IQ', {
+  const formattedDate = dateObj.toLocaleDateString('ar-IQ-u-nu-latn', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   });
-  const formattedTime = dateObj.toLocaleTimeString('ar-IQ', {
+  const formattedTime = dateObj.toLocaleTimeString('ar-IQ-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -134,7 +134,7 @@ export function ElectronicSalesReceipt({ reportData, storeSettings }) {
           <tbody className="divide-y divide-dashed divide-black">
             {transactions.map((t, idx) => {
               const tTime = t.date
-                ? new Date(t.date).toLocaleTimeString('ar-IQ', {
+                ? new Date(t.date).toLocaleTimeString('ar-IQ-u-nu-latn', {
                     hour: '2-digit',
                     minute: '2-digit',
                   })

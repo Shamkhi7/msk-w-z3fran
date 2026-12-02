@@ -342,7 +342,7 @@ export function CustomerDirectoryModal({ isOpen, onClose }) {
                         <div className="flex items-center gap-1 text-[11px] text-stone-500">
                           <Calendar className="w-3 h-3 text-stone-400" />
                           <span>
-                            آخر زيارة: {new Date(cust.lastVisit).toLocaleDateString('ar-IQ')}
+                            آخر زيارة: {new Date(cust.lastVisit).toLocaleDateString('ar-IQ-u-nu-latn')}
                           </span>
                         </div>
                       )}

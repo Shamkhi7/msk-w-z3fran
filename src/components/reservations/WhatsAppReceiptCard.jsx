@@ -7,7 +7,7 @@ import { formatPickupDateTime } from '../../utils/dateFormatter';
  * Uses robust table-based layouts and zero letter-spacing to prevent
  * any Arabic text clipping, overlapping, or disconnected ligatures.
  */
-export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 'kitchen' }) {
+export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 'reservation' }) {
   if (!reservation) return null;
 
   const currency = storeSettings?.currency || 'د.ع';
@@ -34,8 +34,7 @@ export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 
     (Array.isArray(reservation.sliceTiers) && reservation.sliceTiers.length > 0) ||
     Number(reservation.totalPieces) > 0;
 
-  const showFinancials = receiptType === 'reservation' || receiptType === 'dual';
-  const showKitchenOnly = receiptType === 'kitchen';
+  const showFinancials = true;
 
   return (
     <div
@@ -68,9 +67,9 @@ export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 
         <div
           style={{
             display: 'inline-block',
-            backgroundColor: showKitchenOnly ? '#fef3c7' : '#f1f5f9',
-            color: showKitchenOnly ? '#92400e' : '#0f172a',
-            border: `2px solid ${showKitchenOnly ? '#d97706' : '#334155'}`,
+            backgroundColor: '#f1f5f9',
+            color: '#0f172a',
+            border: '2px solid #334155',
             borderRadius: '8px',
             padding: '4px 14px',
             marginTop: '8px',
@@ -79,11 +78,7 @@ export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 
             letterSpacing: '0px',
           }}
         >
-          {showKitchenOnly
-            ? '👨‍🍳 بون المعمل والإنتاج (طلب تحضير كيك)'
-            : receiptType === 'dual'
-            ? '📑 وصل الحجز المزدوج (الزبون + المعمل)'
-            : '🧾 وصل حجز الكيك المالي'}
+          🧾 وصل حجز طلبية الكيك
         </div>
       </div>
 
@@ -370,17 +365,11 @@ export function WhatsAppReceiptCard({ reservation, storeSettings, receiptType = 
           lineHeight: 1.4,
         }}
       >
-        {showKitchenOnly ? (
-          <div style={{ color: '#b45309', fontWeight: '900', marginBottom: '2px' }}>
-            --- بون خاص بقسم الإنتاج والتحضير (المعمل) ---
-          </div>
-        ) : (
-          <div style={{ fontWeight: '800', color: '#0f172a', marginBottom: '2px' }}>
-            يسعدنا خدمتكم بأفخر أصناف الكيك والحلويات الملكية ✨
-          </div>
-        )}
+        <div style={{ fontWeight: '800', color: '#0f172a', marginBottom: '2px' }}>
+          يسعدنا خدمتكم بأفخر أصناف الكيك والحلويات الملكية ✨
+        </div>
         <div style={{ fontFamily: 'monospace', fontSize: '10px' }}>
-          مسك وزعفران POS • {new Date().toLocaleDateString('ar-EG')}
+          مسك وزعفران POS • {new Date().toLocaleDateString('ar-IQ-u-nu-latn')}
         </div>
       </div>
     </div>

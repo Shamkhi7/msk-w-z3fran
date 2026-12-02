@@ -194,6 +194,64 @@ function setupIPC() {
     }
   });
 
+  // Silent Automatic Backup on every Z-Report close (saves to userData/backups + Documents/MeskaZafran_Backups)
+  ipcMain.handle('disk:save-auto-backup', async (event, { payload, filename } = {}) => {
+    const dataToSave = payload || storeCache;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const safeDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+    const safeName = String(filename || `Meska_Zafran_AutoBackup_${safeDate}.json`).replace(/[<>:"/\\|?*]/g, '_');
+    const serialized = JSON.stringify(dataToSave, null, 2);
+
+    const writeAndRotate = (dirPath) => {
+      try {
+        if (!fs.existsSync(dirPath)) {
+          fs.mkdirSync(dirPath, { recursive: true });
+        }
+        const targetFile = path.join(dirPath, safeName);
+        const tempFile = `${targetFile}.${Date.now()}.tmp`;
+        fs.writeFileSync(tempFile, serialized, 'utf-8');
+        fs.renameSync(tempFile, targetFile);
+
+        // Retain newest 60 auto-backup files
+        const files = fs
+          .readdirSync(dirPath)
+          .filter((f) => f.endsWith('.json'))
+          .map((f) => {
+            const full = path.join(dirPath, f);
+            let mtime = 0;
+            try { mtime = fs.statSync(full).mtimeMs; } catch {}
+            return { full, mtime };
+          })
+          .sort((a, b) => b.mtime - a.mtime);
+
+        if (files.length > 60) {
+          files.slice(60).forEach((old) => {
+            try { fs.unlinkSync(old.full); } catch {}
+          });
+        }
+        return targetFile;
+      } catch (e) {
+        console.warn('[AutoBackup] Write failed for dir:', dirPath, e.message);
+        return null;
+      }
+    };
+
+    const internalDir = path.join(app.getPath('userData'), 'backups');
+    const docsDir = path.join(app.getPath('documents'), 'MeskaZafran_Backups');
+    const primaryPath = writeAndRotate(internalDir);
+    const documentsPath = writeAndRotate(docsDir);
+
+    // Also immediately flush main atomic database
+    flushImmediate();
+
+    return {
+      success: Boolean(primaryPath || documentsPath),
+      primaryPath,
+      documentsPath,
+    };
+  });
+
   // Import backup from file
   ipcMain.handle('disk:import-backup', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {

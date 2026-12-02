@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Backup & Restore
   exportBackup: (data) => ipcRenderer.invoke('disk:export-backup', data),
+  saveAutoBackup: (payload, filename) => ipcRenderer.invoke('disk:save-auto-backup', { payload, filename }),
   importBackup: () => ipcRenderer.invoke('disk:import-backup'),
 
   // Window Controls

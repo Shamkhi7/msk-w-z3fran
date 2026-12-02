@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, X, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, X, CheckCircle2, Sun, Moon } from 'lucide-react';
 import { POSProvider, usePOS } from './context/POSContext';
+import { SidebarRail } from './components/layout/SidebarRail';
 import { Header } from './components/layout/Header';
 import { CategoryTabs } from './components/pos/CategoryTabs';
 import { ProductGrid } from './components/pos/ProductGrid';
@@ -16,6 +17,7 @@ import { PrintPreviewModal } from './components/print/PrintPreviewModal';
 import { EditSalePaymentModal } from './components/treasury/EditSalePaymentModal';
 import { SalesReceipt } from './components/print/SalesReceipt';
 import { SplashScreen } from './components/common/SplashScreen';
+import { CakePickupReminderBanner } from './components/reservations/CakePickupReminderBanner';
 
 function POSApp() {
   const {
@@ -33,21 +35,33 @@ function POSApp() {
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' | 'reservations' | 'expenses' | 'reports' | 'treasury' | 'settings'
   const [isWelcomeDismissed, setIsWelcomeDismissed] = useState(false);
 
+  // Phone-App Drag & Drop Arrange Mode (shared between CategoryTabs & ProductGrid)
+  const [isArrangeMode, setIsArrangeMode] = useState(false);
+  const [dropTargetCategoryId, setDropTargetCategoryId] = useState(null);
+
   // Modals
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
 
-  // Safeguard: Cashiers cannot remain on manager-only tabs
+  // Safeguard: Cashiers cannot remain on manager-only tabs or Arrange Mode
   useEffect(() => {
     if (!isManager && (activeTab === 'reports' || activeTab === 'settings')) {
       setActiveTab('pos');
+    }
+    if (!isManager || activeTab !== 'pos') {
+      setIsArrangeMode(false);
+      setDropTargetCategoryId(null);
     }
   }, [isManager, activeTab]);
 
   // Keyboard Shortcuts for Cashier Speed
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'F1') {
+      if (e.key === 'Escape' && isArrangeMode) {
+        e.preventDefault();
+        setIsArrangeMode(false);
+        setDropTargetCategoryId(null);
+      } else if (e.key === 'F1') {
         e.preventDefault();
         setActiveTab('pos');
       } else if (e.key === 'F2') {
@@ -58,19 +72,97 @@ function POSApp() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isArrangeMode]);
 
   return (
-    <div id="app-screen-root" className="h-screen max-h-screen flex flex-col bg-[#FAF8F5] text-stone-800 font-arabic select-none overflow-hidden">
-      {/* Top Header */}
-      <Header
+    <div
+      id="app-screen-root"
+      className="h-screen max-h-screen flex flex-row bg-[#FAF8F5] text-stone-800 font-arabic select-none overflow-hidden"
+    >
+      {/* Right Velvet Navigation Rail (RTL Anchor) */}
+      <SidebarRail
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        onOpenSettings={() => setActiveTab('settings')}
         onOpenWelcome={() => setIsWelcomeDismissed(false)}
       />
 
-      {/* Welcome / Splash Screen on initial launch */}
+      {/* Main Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        {/* Clean Porcelain Top Utility Bar */}
+        <Header
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          onOpenWelcome={() => setIsWelcomeDismissed(false)}
+        />
+
+        {/* 1-Hour Upcoming Cake Pickup Reminder Strip */}
+        {isWelcomeDismissed && (
+          <CakePickupReminderBanner
+            activeTab={activeTab}
+            onOpenReservations={() => setActiveTab('reservations')}
+          />
+        )}
+
+        {/* Main Workspace Area */}
+        <main className="flex-1 flex overflow-hidden min-h-0">
+          {activeTab === 'pos' && (
+            <div className="flex-1 flex flex-col md:flex-row overflow-hidden h-full w-full">
+              {/* Products & Categories Section */}
+              <section className="flex-1 min-w-0 flex flex-col overflow-hidden h-full">
+                <CategoryTabs
+                  onOpenAddCategory={() => setIsAddCategoryOpen(true)}
+                  isArrangeMode={isManager && isArrangeMode}
+                  setIsArrangeMode={setIsArrangeMode}
+                  dropTargetCategoryId={isManager ? dropTargetCategoryId : null}
+                />
+                <div className="flex-1 overflow-hidden min-h-0">
+                  <ProductGrid
+                    onOpenAddProduct={() => setIsAddProductOpen(true)}
+                    isArrangeMode={isManager && isArrangeMode}
+                    setIsArrangeMode={setIsArrangeMode}
+                    onDropTargetCategoryChange={setDropTargetCategoryId}
+                  />
+                </div>
+              </section>
+
+              {/* Artisan Digital Receipt & Cart Dock */}
+              <CartDrawer />
+            </div>
+          )}
+
+          {activeTab === 'reservations' && (
+            <div className="flex-1 overflow-hidden min-w-0">
+              <ReservationsModule />
+            </div>
+          )}
+
+          {activeTab === 'expenses' && (
+            <div className="flex-1 overflow-hidden min-w-0">
+              <ExpensesModule />
+            </div>
+          )}
+
+          {activeTab === 'reports' && (
+            <div className="flex-1 overflow-hidden min-w-0">
+              <ProductReportsModule />
+            </div>
+          )}
+
+          {activeTab === 'treasury' && (
+            <div className="flex-1 overflow-hidden min-w-0">
+              <TreasuryModule />
+            </div>
+          )}
+
+          {activeTab === 'settings' && isManager && (
+            <div className="flex-1 overflow-hidden min-w-0">
+              <SettingsModule />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Welcome / Splash Screen Gateway on initial launch */}
       {!isWelcomeDismissed && (
         <SplashScreen
           onStart={() => {
@@ -79,58 +171,6 @@ function POSApp() {
           }}
         />
       )}
-
-      {/* Main Workspace Area */}
-      <main className="flex-1 flex overflow-hidden">
-        {activeTab === 'pos' && (
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden h-full w-full">
-            {/* Products & Categories Section */}
-            <section className="flex-1 flex flex-col overflow-hidden h-full">
-              <CategoryTabs
-                onOpenAddCategory={() => setIsAddCategoryOpen(true)}
-              />
-              <div className="flex-1 overflow-hidden">
-                <ProductGrid
-                  onOpenAddProduct={() => setIsAddProductOpen(true)}
-                />
-              </div>
-            </section>
-
-            {/* Interactive Cart Drawer */}
-            <CartDrawer />
-          </div>
-        )}
-
-        {activeTab === 'reservations' && (
-          <div className="flex-1 overflow-hidden">
-            <ReservationsModule />
-          </div>
-        )}
-
-        {activeTab === 'expenses' && (
-          <div className="flex-1 overflow-hidden">
-            <ExpensesModule />
-          </div>
-        )}
-
-        {activeTab === 'reports' && (
-          <div className="flex-1 overflow-hidden">
-            <ProductReportsModule />
-          </div>
-        )}
-
-        {activeTab === 'treasury' && (
-          <div className="flex-1 overflow-hidden">
-            <TreasuryModule />
-          </div>
-        )}
-
-        {activeTab === 'settings' && isManager && (
-          <div className="flex-1 overflow-hidden">
-            <SettingsModule />
-          </div>
-        )}
-      </main>
 
       {/* Modals & Dialogs */}
       <AddCategoryModal
@@ -157,22 +197,23 @@ function POSApp() {
         </div>
       )}
 
-      {/* Subtle Crash Recovery & Prior Session Restoration Toast */}
-      {sessionRestoredNotice && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 select-none animate-fade-in">
-          <div className="bg-stone-900/95 text-white border-2 border-gold-500/80 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 backdrop-blur-md">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold shrink-0 border border-emerald-500/40">
+      {/* Subtle Crash Recovery & Prior Session Restoration Toast (Shown after entering POS) */}
+      {sessionRestoredNotice && isWelcomeDismissed && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 select-none animate-slide-up">
+          <div className="bg-brand-950/95 text-white border border-gold-400/50 rounded-2xl shadow-elevated px-4 py-3 flex items-center gap-3 backdrop-blur-md">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 border border-emerald-400/30">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="text-right">
-              <div className="text-xs sm:text-sm font-black text-gold-300 flex items-center gap-1.5">
+              <div className="text-xs sm:text-sm font-black text-gold-200 flex items-center gap-1.5">
                 <span>تمت استعادة جلسة العمل السابقة بنجاح</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse inline-block" />
               </div>
-              <div className="text-[11px] text-stone-300 mt-0.5 font-mono">
-                الشفت: <span className="font-bold text-white">{sessionRestoredNotice.shift}</span> • الكاشير: <span className="font-bold text-white">{sessionRestoredNotice.cashier}</span>
+              <div className="text-[11px] text-warm-200/80 mt-0.5 font-mono">
+                الشفت: <span className="font-bold text-white">{sessionRestoredNotice.shift}</span> • الكاشير:{' '}
+                <span className="font-bold text-white">{sessionRestoredNotice.cashier}</span>
                 {sessionRestoredNotice.heldItemsCount > 0 && (
-                  <span className="text-gold-400 mr-2 font-sans font-bold">
+                  <span className="text-gold-300 mr-2 font-bold">
                     (استرجاع {sessionRestoredNotice.heldItemsCount} مادة في السلة)
                   </span>
                 )}
@@ -180,7 +221,7 @@ function POSApp() {
             </div>
             <button
               onClick={() => setSessionRestoredNotice(null)}
-              className="text-stone-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors mr-2 cursor-pointer"
+              className="text-warm-300 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition-colors mr-1 cursor-pointer"
               title="إغلاق التنبيه"
             >
               <X className="w-4 h-4" />
@@ -189,61 +230,58 @@ function POSApp() {
         </div>
       )}
 
-      {/* Dedicated Prominent Auto Shift Switch Alert (Positioned at bottom center, fully visible and clear) */}
+      {/* Dedicated Prominent Auto Shift Switch Alert */}
       {shiftNotice && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-70 animate-fade-in pointer-events-auto select-none max-w-lg w-[92vw] sm:w-full">
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-70 animate-slide-up pointer-events-auto select-none max-w-lg w-[92vw] sm:w-full">
           <div
-            className={`relative p-4 rounded-2xl shadow-2xl border-2 flex items-center gap-3.5 bg-white transition-all ${
+            className={`relative p-4 rounded-3xl shadow-elevated border flex items-center gap-3.5 bg-white transition-all ${
               shiftNotice.shift === 'صباحي'
-                ? 'border-amber-400 shadow-amber-950/20 ring-4 ring-amber-400/20'
-                : 'border-indigo-500 shadow-indigo-950/20 ring-4 ring-indigo-400/20'
+                ? 'border-amber-300 ring-4 ring-amber-400/15'
+                : 'border-indigo-300 ring-4 ring-indigo-400/15'
             }`}
           >
-            {/* Shift Icon */}
             <div
-              className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 shadow-xs ${
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
                 shiftNotice.shift === 'صباحي'
-                  ? 'bg-amber-100 border border-amber-300 text-amber-900'
-                  : 'bg-indigo-100 border border-indigo-300 text-indigo-950'
+                  ? 'bg-amber-100 border border-amber-200 text-amber-700'
+                  : 'bg-indigo-100 border border-indigo-200 text-indigo-700'
               }`}
             >
-              {shiftNotice.shiftIcon}
+              {shiftNotice.shift === 'صباحي' ? <Sun className="w-6 h-6" /> : <Moon className="w-6 h-6" />}
             </div>
 
-            {/* Notification Text Area */}
             <div className="flex-1 text-right min-w-0 pr-1 pl-8">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-black text-sm text-stone-900">
-                  تنبيه: تم تبديل الشفت تلقائياً
+                  تم تبديل الشفت تلقائياً
                 </span>
                 <span
                   className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
                     shiftNotice.shift === 'صباحي'
-                      ? 'bg-amber-100 text-amber-950 border-amber-300'
-                      : 'bg-indigo-100 text-indigo-950 border-indigo-300'
+                      ? 'bg-amber-100 text-amber-900 border-amber-300'
+                      : 'bg-indigo-100 text-indigo-900 border-indigo-300'
                   }`}
                 >
                   {shiftNotice.shiftName}
                 </span>
-                <span className="text-xs font-mono text-stone-600 font-bold mr-auto">
+                <span className="text-xs font-mono text-stone-500 font-bold mr-auto">
                   {shiftNotice.time}
                 </span>
               </div>
 
-              <p className="text-xs mt-1.5 text-stone-800 leading-relaxed font-bold">
+              <p className="text-xs mt-1 text-stone-700 leading-relaxed font-semibold">
                 {shiftNotice.message}
               </p>
 
-              <div className="text-[11px] text-stone-700 font-semibold mt-2 flex items-center gap-2 bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse shrink-0" />
+              <div className="text-[11px] text-stone-600 font-medium mt-2 flex items-center gap-2 bg-warm-50 px-2.5 py-1 rounded-xl border border-warm-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <span>العمل مستمر دون انقطاع؛ تُسجل الفواتير الجديدة على هذا الشفت.</span>
               </div>
             </div>
 
-            {/* Corner Close Button */}
             <button
               onClick={() => setShiftNotice(null)}
-              className="absolute left-3 top-3 text-stone-400 hover:text-stone-900 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+              className="absolute left-3 top-3 text-stone-400 hover:text-stone-900 p-1.5 rounded-xl hover:bg-warm-100 transition-colors cursor-pointer"
               title="إغلاق التنبيه"
             >
               <X className="w-4 h-4" />
@@ -254,23 +292,23 @@ function POSApp() {
 
       {/* Floating System Notification Toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-fade-in pointer-events-auto select-none">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-slide-up pointer-events-auto select-none">
           <div
-            className={`px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 backdrop-blur-md font-bold text-sm ${
+            className={`px-4 py-3 rounded-2xl shadow-elevated border flex items-center gap-3 backdrop-blur-md font-bold text-sm ${
               toast.type === 'error'
-                ? 'bg-rose-950/95 text-rose-100 border-rose-500/80 shadow-rose-950/50'
+                ? 'bg-rose-950/95 text-rose-100 border-rose-500/70'
                 : toast.type === 'warning'
-                ? 'bg-amber-950/95 text-amber-200 border-amber-500/80 shadow-amber-950/50'
-                : 'bg-stone-900/95 text-emerald-300 border-emerald-500/80 shadow-stone-950/50'
+                ? 'bg-amber-950/95 text-amber-100 border-amber-500/70'
+                : 'bg-brand-950/95 text-emerald-100 border-gold-400/50'
             }`}
           >
             <div
               className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
                 toast.type === 'error'
-                  ? 'bg-rose-500/20 text-rose-400'
+                  ? 'bg-rose-500/20 text-rose-300'
                   : toast.type === 'warning'
-                  ? 'bg-amber-500/20 text-amber-400'
-                  : 'bg-emerald-500/20 text-emerald-400'
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'bg-emerald-500/20 text-emerald-300'
               }`}
             >
               {toast.type === 'error' ? (
@@ -282,7 +320,7 @@ function POSApp() {
             <span className="text-white text-xs sm:text-sm font-semibold">{toast.message}</span>
             <button
               onClick={() => setToast(null)}
-              className="text-stone-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors mr-2 cursor-pointer"
+              className="text-white/60 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors mr-1 cursor-pointer"
               title="إغلاق التنبيه"
             >
               <X className="w-4 h-4" />

@@ -1,27 +1,24 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Trash2,
   Plus,
   Minus,
   ShoppingBag,
   Tag,
-  Receipt,
   X,
   Calculator,
   Printer,
   Zap,
   CheckCircle,
-  Truck,
   Scale,
   Coins,
-  FileEdit,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { usePOS } from '../../context/POSContext';
 import { PaymentModal } from './PaymentModal';
 import { QuantityNumpadModal } from './QuantityNumpadModal';
 import {
   isWeightedProduct,
-  roundIQD,
   getCartItemLineTotal,
   calculateAmountFromWeight,
 } from '../../utils/productAnalyticsHelper';
@@ -42,7 +39,6 @@ const CartItemRow = React.memo(function CartItemRow({
   const isWeighted = isWeightedProduct(item.product);
   const lineTotal = getCartItemLineTotal(item);
 
-  // Local buffered states for instantaneous keystroke typing with zero frame drops
   const [localWeight, setLocalWeight] = useState(item.quantity);
   const [localAmount, setLocalAmount] = useState(
     item.manualTotalAmount !== undefined && item.manualTotalAmount !== null
@@ -51,7 +47,6 @@ const CartItemRow = React.memo(function CartItemRow({
   );
   const [localQty, setLocalQty] = useState(item.quantity);
 
-  // Single-order price override / discount form states
   const [customPriceInput, setCustomPriceInput] = useState(String(item.unitPrice));
   const [customDiscountInput, setCustomDiscountInput] = useState(
     item.discount > 0 ? String(item.discount) : ''
@@ -61,7 +56,6 @@ const CartItemRow = React.memo(function CartItemRow({
   const debounceAmountRef = useRef(null);
   const debounceQtyRef = useRef(null);
 
-  // Sync state when props update externally (e.g. from numpad or other actions)
   useEffect(() => {
     setLocalWeight(item.quantity);
   }, [item.quantity]);
@@ -85,7 +79,6 @@ const CartItemRow = React.memo(function CartItemRow({
     }
   }, [isEditing, item.unitPrice, item.discount]);
 
-  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (debounceWeightRef.current) clearTimeout(debounceWeightRef.current);
@@ -117,7 +110,6 @@ const CartItemRow = React.memo(function CartItemRow({
     }
   };
 
-  // Weight Stepper (- / + 0.25 kg)
   const handleDecrementWeight = () => {
     if (debounceWeightRef.current) clearTimeout(debounceWeightRef.current);
     if (debounceAmountRef.current) clearTimeout(debounceAmountRef.current);
@@ -127,9 +119,7 @@ const CartItemRow = React.memo(function CartItemRow({
       return;
     }
     let next = Math.round((item.quantity - 0.25) * 1000) / 1000;
-    if (next < 0.25) {
-      next = 0.25;
-    }
+    if (next < 0.25) next = 0.25;
     setLocalWeight(next);
     const newTotal = calculateAmountFromWeight(next, item.unitPrice);
     setLocalAmount(newTotal);
@@ -198,74 +188,76 @@ const CartItemRow = React.memo(function CartItemRow({
   };
 
   return (
-    <div className="bg-white rounded-xl p-3 border border-warm-200/90 shadow-xs hover:border-brand-700/40 transition-all text-right">
-      {/* Top: Item Title & Delete */}
+    <div className="bg-white rounded-2xl p-3 border border-warm-200/80 shadow-2xs hover:border-brand-300 transition-all text-right group">
+      {/* Top: Title, Meta Badges & Remove */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-sm text-stone-800 truncate leading-snug">
+          <div className="font-bold text-[13.5px] text-stone-900 truncate leading-snug">
             {item.product.name}
           </div>
-          {/* Price indicator & Override Badge */}
           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-            <span className="font-mono text-xs text-stone-500 font-semibold">
+            <span className="font-mono text-[11.5px] text-stone-500 font-semibold">
               {item.unitPrice.toLocaleString()} {currency}
               {isWeighted ? ' / كغم' : ''}
             </span>
 
             {isWeighted && (
-              <span className="text-[10px] bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.2 rounded font-black">
-                ⚖️ بالوزن
+              <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded-md font-bold inline-flex items-center gap-0.5">
+                <Scale className="w-2.5 h-2.5" />
+                <span>بالوزن</span>
               </span>
             )}
 
             {item.isOverridden && (
-              <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-semibold">
+              <span className="text-[10px] bg-gold-50 text-gold-600 border border-gold-200 px-1.5 py-0.2 rounded-md font-bold">
                 سعر خاص
               </span>
             )}
 
             {item.discount > 0 && (
-              <span className="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.2 rounded font-semibold font-mono">
-                خصم: -{item.discount.toLocaleString()}
+              <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded-md font-bold font-mono">
+                خصم -{item.discount.toLocaleString()}
               </span>
             )}
           </div>
         </div>
 
         <button
+          type="button"
           onClick={onRemove}
-          className="p-1.5 text-stone-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+          className="p-1.5 text-stone-300 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+          title="إزالة الصنف من السلة"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Inline Single-order Price Override & Discount Form */}
+      {/* Inline Single-order Price Override & Discount Drawer */}
       {isEditing ? (
-        <div className="mt-2.5 p-2.5 bg-amber-50/70 border border-amber-300 rounded-xl space-y-2 animate-fade-in">
-          <div className="text-[11px] font-bold text-amber-950 flex items-center justify-between">
-            <span>تعديل سعر / خصم خاص لهذا الطلب:</span>
-            <span className="text-[10px] text-stone-500">
-              (السعر الأصلي: {item.originalPrice.toLocaleString()})
+        <div className="mt-2.5 p-3 bg-warm-50 border border-gold-300/80 rounded-xl space-y-2.5 animate-fade-in">
+          <div className="text-[11px] font-bold text-brand-900 flex items-center justify-between">
+            <span>تعديل سعر / خصم لهذا الطلب:</span>
+            <span className="text-[10px] text-stone-500 font-mono">
+              الأصلي: {item.originalPrice.toLocaleString()}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] font-bold text-stone-600 mb-0.5">
-                سعر القطعة المباشر:
+              <label className="block text-[10px] font-bold text-stone-600 mb-1">
+                السعر المباشر:
               </label>
               <input
                 type="number"
                 value={customPriceInput}
                 onChange={(e) => setCustomPriceInput(e.target.value)}
                 placeholder="السعر الجديد..."
-                className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-brand-800"
+                className="w-full bg-white border border-warm-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-800/15"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-stone-600 mb-0.5">
+              <label className="block text-[10px] font-bold text-stone-600 mb-1">
                 أو خصم استقطاع (-):
               </label>
               <input
@@ -273,14 +265,13 @@ const CartItemRow = React.memo(function CartItemRow({
                 value={customDiscountInput}
                 onChange={(e) => setCustomDiscountInput(e.target.value)}
                 placeholder="مبلغ الخصم..."
-                className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-brand-800 text-rose-700"
+                className="w-full bg-white border border-warm-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-600/15 text-rose-700"
               />
             </div>
           </div>
 
-          {/* Quick Percentage Discounts */}
-          <div className="flex items-center gap-1 flex-wrap pt-0.5">
-            <span className="text-[10px] font-bold text-stone-500">خصم سريع:</span>
+          <div className="flex items-center gap-1 flex-wrap">
+            <span className="text-[10px] font-bold text-stone-500 ml-1">نسبة سريعة:</span>
             {[5, 10, 15, 20, 50].map((pct) => {
               const calculatedDisc = Math.round(
                 ((Number(customPriceInput || item.unitPrice) || 0) * item.quantity * pct) / 100
@@ -290,7 +281,7 @@ const CartItemRow = React.memo(function CartItemRow({
                   key={pct}
                   type="button"
                   onClick={() => setCustomDiscountInput(String(calculatedDisc))}
-                  className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
+                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold font-mono bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
                 >
                   %{pct}
                 </button>
@@ -300,16 +291,15 @@ const CartItemRow = React.memo(function CartItemRow({
               <button
                 type="button"
                 onClick={() => setCustomDiscountInput('')}
-                className="px-1.5 py-0.5 rounded text-[10px] font-medium text-stone-400 hover:text-stone-600 cursor-pointer"
+                className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-stone-400 hover:text-stone-700 cursor-pointer"
               >
-                مسح الخصم
+                مسح
               </button>
             )}
           </div>
 
-          {/* Live Line Total Calculation Preview */}
-          <div className="text-[11px] font-bold text-brand-900 bg-white/90 px-2.5 py-1 rounded-lg border border-amber-200 flex items-center justify-between">
-            <span>إجمالي السطر بعد التعديل:</span>
+          <div className="text-[11px] font-bold text-brand-900 bg-white px-3 py-1.5 rounded-xl border border-warm-200 flex items-center justify-between">
+            <span>الإجمالي بعد التعديل:</span>
             <span className="font-mono text-xs font-black text-brand-800">
               {Math.max(
                 0,
@@ -322,36 +312,38 @@ const CartItemRow = React.memo(function CartItemRow({
             </span>
           </div>
 
-          <div className="flex gap-2 pt-1">
+          <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => onSaveOverride(customPriceInput, customDiscountInput)}
-              className="flex-1 bg-brand-800 text-white text-xs font-bold py-1.5 rounded-lg hover:bg-brand-900 cursor-pointer"
+              className="flex-1 bg-brand-800 text-white text-xs font-bold py-2 rounded-xl hover:bg-brand-900 cursor-pointer transition-colors"
             >
-              تطبيق على الطلب
+              تطبيق
             </button>
             <button
+              type="button"
               onClick={onCloseOverride}
-              className="px-3 bg-stone-200 text-stone-700 text-xs font-medium rounded-lg hover:bg-stone-300 cursor-pointer"
+              className="px-3.5 bg-warm-200 text-stone-700 text-xs font-bold rounded-xl hover:bg-warm-300 cursor-pointer transition-colors"
             >
               إلغاء
             </button>
           </div>
         </div>
       ) : isWeighted ? (
-        /* Bi-directional Weight & Total Amount Controls for Weighted Products */
-        <div className="mt-2.5 pt-2 border-t border-amber-200/60 bg-amber-50/50 -mx-3 -mb-3 px-3 py-2 rounded-b-xl space-y-2">
+        /* Bi-directional Weight & Locked Amount Dual Card */
+        <div className="mt-2.5 pt-2.5 border-t border-warm-100 space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            {/* 1. Weight Direct Control */}
-            <div className="bg-white rounded-lg p-1 border border-amber-300/80 shadow-2xs">
+            {/* Weight Control */}
+            <div className="bg-amber-50/60 rounded-xl p-1.5 border border-amber-200/90">
               <div className="flex items-center justify-between text-[10px] font-bold text-amber-900 px-1 mb-1">
                 <span className="flex items-center gap-1">
                   <Scale className="w-3 h-3 text-amber-700" />
-                  <span>الوزن (كغم):</span>
+                  <span>الوزن (كغم)</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenNumpad('weight')}
-                  className="p-0.5 rounded hover:bg-amber-100 text-amber-800 transition-colors cursor-pointer"
+                  className="p-0.5 rounded hover:bg-amber-200/70 text-amber-800 transition-colors cursor-pointer"
                   title="لوحة أوزان سريعة"
                 >
                   <Calculator className="w-3 h-3" />
@@ -361,8 +353,8 @@ const CartItemRow = React.memo(function CartItemRow({
                 <button
                   type="button"
                   onClick={handleDecrementWeight}
-                  className="w-6 h-6 rounded bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shrink-0 active:scale-95"
-                  title="تقليل 250 غرام (-0.25 كغم)"
+                  className="w-6 h-6 rounded-lg bg-white hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shrink-0 active:scale-95"
+                  title="تقليل 250 غرام"
                 >
                   <Minus className="w-3 h-3" />
                 </button>
@@ -377,80 +369,73 @@ const CartItemRow = React.memo(function CartItemRow({
                     if (e.key === 'Enter') handleWeightBlur();
                   }}
                   onFocus={(e) => e.target.select()}
-                  className="w-full text-center font-mono font-black text-xs text-stone-900 bg-amber-50/30 border border-amber-200 rounded py-0.5 px-0.5 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                  title="اكتب الوزن المطلوب بالكيلوغرام (مثال: 0.5 أو 0.75 أو 1) وسيتم احتساب المبلغ فورياً"
+                  className="w-full text-center font-mono font-black text-xs text-stone-900 bg-white border border-amber-200 rounded-lg py-0.5 px-1 focus:outline-none focus:border-amber-500"
                 />
                 <button
                   type="button"
                   onClick={handleIncrementWeight}
-                  className="w-6 h-6 rounded bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shrink-0 active:scale-95"
-                  title="زيادة 250 غرام (+0.25 كغم)"
+                  className="w-6 h-6 rounded-lg bg-white hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shrink-0 active:scale-95"
+                  title="زيادة 250 غرام"
                 >
                   <Plus className="w-3 h-3" />
                 </button>
               </div>
             </div>
 
-            {/* 2. Amount Direct Control (Strict Manual Price Lock & Real-time Live Binding) */}
-            <div className="bg-white rounded-lg p-1 border border-emerald-300/80 shadow-2xs">
+            {/* Locked IQD Amount Control */}
+            <div className="bg-emerald-50/60 rounded-xl p-1.5 border border-emerald-200/90">
               <div className="flex items-center justify-between text-[10px] font-bold text-emerald-900 px-1 mb-1">
                 <span className="flex items-center gap-1">
                   <Coins className="w-3 h-3 text-emerald-700" />
-                  <span>المبلغ ({currency}):</span>
+                  <span>المبلغ ({currency})</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenNumpad('amount')}
-                  className="p-0.5 rounded hover:bg-emerald-100 text-emerald-800 transition-colors cursor-pointer"
-                  title="لوحة مبالغ سريعة (بالآلاف)"
+                  className="p-0.5 rounded hover:bg-emerald-200/70 text-emerald-800 transition-colors cursor-pointer"
+                  title="لوحة مبالغ سريعة"
                 >
                   <Coins className="w-3 h-3" />
                 </button>
               </div>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  step="250"
-                  min="0"
-                  value={localAmount}
-                  onChange={handleAmountChange}
-                  onBlur={handleAmountBlur}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleAmountBlur();
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  className="w-full text-center font-mono font-black text-xs text-stone-900 bg-emerald-50/30 border border-emerald-200 rounded py-0.5 px-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  title="اكتب المبلغ المطلوب (مثال: 20000) وسيتم احتساب الوزن وتثبيت المبلغ فورياً"
-                />
-              </div>
+              <input
+                type="number"
+                step="250"
+                min="0"
+                value={localAmount}
+                onChange={handleAmountChange}
+                onBlur={handleAmountBlur}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAmountBlur();
+                }}
+                onFocus={(e) => e.target.select()}
+                className="w-full text-center font-mono font-black text-xs text-stone-900 bg-white border border-emerald-200 rounded-lg py-1 px-1 focus:outline-none focus:border-emerald-500"
+              />
             </div>
           </div>
 
-          {/* Bottom row: Override button & line total */}
           <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
               onClick={onOpenOverride}
-              title="تعديل سعر الكيلو أو إضافة خصم لهذا الطلب فقط"
-              className="px-2 py-0.5 rounded text-[10px] font-bold text-amber-900 hover:bg-amber-100 border border-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-2 py-1 rounded-lg text-[10.5px] font-bold text-brand-800 bg-warm-50 hover:bg-brand-50 border border-warm-200 flex items-center gap-1 transition-colors cursor-pointer"
             >
-              <Tag className="w-2.5 h-2.5 text-gold-600" />
-              <span>سعر الكيلو/خصم</span>
+              <Tag className="w-3 h-3 text-gold-500" />
+              <span>سعر / خصم</span>
             </button>
 
-            <div className="text-left font-mono font-black text-xs sm:text-sm text-stone-900">
+            <div className="text-left font-mono font-black text-sm text-brand-900">
               {lineTotal.toLocaleString()}{' '}
-              <span className="text-[10px] font-sans font-normal text-stone-500">
+              <span className="text-[10.5px] font-arabic font-semibold text-stone-500">
                 {currency}
               </span>
             </div>
           </div>
         </div>
       ) : (
-        /* Bottom: Quantity Controls & Subtotal for Standard Items */
-        <div className="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between gap-1.5 flex-wrap sm:flex-nowrap">
-          {/* Quantity Selector & Numpad Quick Entry */}
-          <div className="flex items-center gap-1 bg-stone-100 rounded-lg p-0.5 border border-stone-200 shrink-0">
+        /* Standard Item Controls Row */
+        <div className="mt-2.5 pt-2.5 border-t border-warm-100 flex items-center justify-between gap-1.5 flex-wrap sm:flex-nowrap">
+          <div className="flex items-center gap-1 bg-warm-100/80 rounded-xl p-1 border border-warm-200/80 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -459,13 +444,12 @@ const CartItemRow = React.memo(function CartItemRow({
                 setLocalQty(next);
                 onUpdateQuantity(next);
               }}
-              className="w-7 h-7 rounded bg-white hover:bg-stone-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-lg bg-white hover:bg-warm-200/70 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shadow-2xs active:scale-95"
               title="تقليل الكمية"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
 
-            {/* Editable Direct Quantity Input */}
             <input
               type="number"
               step="any"
@@ -477,7 +461,7 @@ const CartItemRow = React.memo(function CartItemRow({
                 if (e.key === 'Enter') handleQtyBlur();
               }}
               onFocus={(e) => e.target.select()}
-              className="w-14 text-center font-mono font-black text-xs text-stone-900 bg-white border border-stone-300 rounded py-1 px-0.5 focus:outline-none focus:ring-1 focus:ring-brand-800"
+              className="w-12 text-center font-mono font-black text-xs text-stone-900 bg-white border border-warm-200 rounded-lg py-1 px-0.5 focus:outline-none focus:border-brand-700"
               title="اكتب الكمية مباشرة"
             />
 
@@ -489,38 +473,35 @@ const CartItemRow = React.memo(function CartItemRow({
                 setLocalQty(next);
                 onUpdateQuantity(next);
               }}
-              className="w-7 h-7 rounded bg-white hover:bg-stone-200 flex items-center justify-center text-stone-700 transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-lg bg-white hover:bg-warm-200/70 flex items-center justify-center text-stone-700 transition-colors cursor-pointer shadow-2xs active:scale-95"
               title="زيادة الكمية"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
 
-            {/* Touch Numpad / Preset Trigger */}
             <button
               type="button"
               onClick={() => onOpenNumpad('weight')}
-              className="w-7 h-7 rounded bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-brand-800 border border-brand-200/80 transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-lg bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-brand-800 border border-brand-200/70 transition-colors cursor-pointer"
               title="لوحة الأرقام السريعة"
             >
-              <Calculator className="w-3.5 h-3.5 text-brand-700" />
+              <Calculator className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* Single-order Override Trigger Button */}
           <button
             type="button"
             onClick={onOpenOverride}
-            title="تعديل السعر أو إضافة خصم لهذا الصنف فقط"
-            className="px-2 py-1 rounded text-xs font-bold text-brand-800 hover:bg-brand-50 border border-brand-800/20 flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+            title="تعديل السعر أو إضافة خصم لهذا الصنف"
+            className="px-2 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-brand-800 bg-warm-50 hover:bg-brand-50 border border-warm-200 flex items-center gap-1 transition-colors cursor-pointer shrink-0"
           >
             <Tag className="w-3 h-3 text-gold-500" />
-            <span className="hidden sm:inline">سعر/خصم</span>
+            <span className="hidden sm:inline">خصم</span>
           </button>
 
-          {/* Line Total */}
-          <div className="text-left font-mono font-bold text-xs sm:text-sm text-stone-900 shrink-0">
+          <div className="text-left font-mono font-black text-sm text-brand-900 shrink-0">
             {lineTotal.toLocaleString()}{' '}
-            <span className="text-[10px] font-sans font-normal text-stone-500">
+            <span className="text-[10px] font-arabic font-semibold text-stone-500">
               {currency}
             </span>
           </div>
@@ -564,8 +545,7 @@ export function CartDrawer() {
     }, 2500);
   };
 
-  // 1. Button 1 Action: Quick Cash Pay (Shift+Enter) - Green
-  // Instantly finalizes order as Cash, clears the cart immediately WITHOUT printing any receipt
+  // 1. Quick Cash Pay (Shift+Enter) - Instant without print
   const handleQuickCashPay = () => {
     if (cart.length === 0) return;
     const finalNet = cartSummary.itemsNet + (Number(activeCart?.deliveryFee) || 0);
@@ -585,8 +565,7 @@ export function CartDrawer() {
     }
   };
 
-  // 2. Button 2 Action: Direct Print (F4) - Dark Red / Primary
-  // Finalizes the transaction, sends direct print job to the thermal printer, and clears the cart
+  // 2. Direct Print (F4) - Finalizes & thermal prints
   const handleDirectPrint = () => {
     if (cart.length === 0) return;
     const finalNet = cartSummary.itemsNet + (Number(activeCart?.deliveryFee) || 0);
@@ -607,20 +586,14 @@ export function CartDrawer() {
     }
   };
 
-  // Cashier Keyboard Shortcuts:
-  // - Shift + Enter: Quick Cash Pay (Without Printing)
-  // - F4: Direct Print
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // F4: Direct Print (Button 2)
       if (e.key === 'F4') {
         e.preventDefault();
         if (cart.length > 0 && !isPaymentModalOpen) {
           handleDirectPrint();
         }
       }
-
-      // Shift + Enter: Quick Cash Pay & Print (Button 1)
       if (e.shiftKey && e.key === 'Enter') {
         e.preventDefault();
         if (cart.length > 0 && !isPaymentModalOpen) {
@@ -642,17 +615,17 @@ export function CartDrawer() {
   };
 
   return (
-    <aside className="w-full md:w-[320px] lg:w-[340px] xl:w-[380px] 2xl:w-[420px] bg-white border-r border-warm-200 flex flex-col h-full shadow-lg select-none z-10 relative shrink-0">
-      {/* Non-intrusive Success Notification Toast */}
+    <aside className="w-full md:w-[330px] lg:w-[360px] xl:w-[400px] 2xl:w-[430px] bg-white border-r border-warm-200/90 flex flex-col h-full shadow-dock select-none relative shrink-0">
+      {/* Cart-scoped Instant Feedback Toast */}
       {toastMessage && (
-        <div className="absolute top-16 left-3 right-3 z-40 bg-emerald-800 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center justify-center gap-2 font-black text-xs sm:text-sm animate-fade-in border border-emerald-500">
-          <CheckCircle className="w-5 h-5 text-emerald-300 shrink-0" />
+        <div className="absolute top-14 left-3 right-3 z-40 bg-emerald-800/95 text-white px-4 py-3 rounded-2xl shadow-elevated flex items-center justify-center gap-2 font-bold text-xs sm:text-sm animate-fade-in border border-emerald-400/40 backdrop-blur-md">
+          <CheckCircle className="w-4 h-4 text-emerald-300 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Multi-Cart Tabs Header Bar */}
-      <div className="bg-[#5c0017] text-white px-2 py-1.5 border-b border-brand-950 flex items-center gap-1.5 overflow-x-auto select-none no-scrollbar">
+      {/* Sleek Porcelain Multi-Order Tab Bar (Matches CategoryTabs & Header) */}
+      <div className="bg-white/95 px-3 pt-2.5 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 border-b border-warm-200/80">
         {carts.map((c) => {
           const isActive = c.id === activeCartId;
           const itemCount = c.items ? c.items.reduce((sum, item) => sum + item.quantity, 0) : 0;
@@ -660,25 +633,24 @@ export function CartDrawer() {
             <div
               key={c.id}
               onClick={() => switchCart(c.id)}
-              className={`flex items-center gap-1.5 py-1 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 py-1.5 px-2.5 rounded-xl text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
                 isActive
-                  ? 'bg-brand-800 text-white shadow-sm ring-2 ring-gold-400/80 border border-brand-700 font-black'
-                  : 'bg-brand-950/70 text-warm-200 hover:bg-brand-950 hover:text-white border border-transparent opacity-85 hover:opacity-100'
+                  ? 'bg-brand-800 text-white shadow-xs font-black border border-brand-900/40'
+                  : 'bg-warm-50/90 text-stone-700 hover:bg-white hover:text-brand-800 border border-warm-200/90 hover:border-brand-300 font-bold'
               }`}
             >
               <span>{c.name}</span>
               {itemCount > 0 && (
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full font-bold ${
+                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full font-black ${
                     isActive
-                      ? 'bg-gold-500 text-brand-950 font-black'
-                      : 'bg-warm-100/25 text-warm-100'
+                      ? 'bg-black/25 text-gold-300'
+                      : 'bg-warm-200/80 text-stone-600'
                   }`}
                 >
-                  {itemCount} {itemCount === 1 ? 'مادة' : itemCount === 2 ? 'مادتين' : 'مواد'}
+                  {itemCount}
                 </span>
               )}
-              {/* Delete / Clear specific suspended cart button */}
               {(carts.length > 1 || (c.items && c.items.length > 0)) && (
                 <button
                   type="button"
@@ -687,7 +659,11 @@ export function CartDrawer() {
                     handleDeleteCartClick(c);
                   }}
                   title={carts.length > 1 ? `حذف ${c.name}` : `تفريغ ${c.name}`}
-                  className="text-warm-300 hover:text-rose-300 p-0.5 rounded hover:bg-white/10 transition-colors ml-0.5"
+                  className={`p-0.5 rounded-md transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-white/65 hover:text-white hover:bg-white/15'
+                      : 'text-stone-400 hover:text-rose-600 hover:bg-rose-50'
+                  }`}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -696,54 +672,67 @@ export function CartDrawer() {
           );
         })}
 
-        {/* Inline '+ فاتورة جديدة' Button (Up to 5 concurrent active orders) */}
         {carts.length < 5 && (
           <button
             type="button"
             onClick={addNewCart}
             title="فتح فاتورة جديدة معلقة (حتى 5 فواتير)"
-            className="flex items-center gap-1 py-1 px-2.5 rounded-lg text-xs font-bold bg-gold-600/25 hover:bg-gold-600/40 text-gold-300 border border-gold-500/50 hover:border-gold-400 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-xs active:scale-95"
+            className="flex items-center gap-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-gold-50 hover:bg-gold-100 text-amber-800 border border-gold-400/75 transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ فاتورة جديدة</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>جديد</span>
           </button>
         )}
       </div>
 
-      {/* Current Active Cart Title Header */}
-      <div className="p-3 bg-brand-800 text-white flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
-          <ShoppingBag className="w-5 h-5 text-gold-400" />
-          <h2 className="font-bold text-sm sm:text-base">{activeCart?.name || 'سلة الطلب'}</h2>
-          {cartSummary.itemCount > 0 && (
-            <span className="bg-brand-950 text-gold-300 text-xs font-mono font-bold px-2 py-0.5 rounded-full">
-              {cartSummary.itemCount} {cartSummary.itemCount === 1 ? 'صنف' : 'أصناف'}
-            </span>
-          )}
+      {/* Compact Active Cart Summary Strip */}
+      <div className="px-3.5 py-2 bg-warm-50/70 border-b border-warm-200/80 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-xl bg-white border border-warm-200/90 text-brand-800 flex items-center justify-center shrink-0 shadow-2xs">
+            <ShoppingBag className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2 className="font-black text-xs text-stone-800 leading-none truncate">
+                تفاصيل {activeCart?.name || 'الطلب'}
+              </h2>
+              {cartSummary.itemCount > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-800 border border-brand-200/70">
+                  {cartSummary.itemCount} {cartSummary.itemCount === 1 ? 'صنف' : 'أصناف'}
+                </span>
+              )}
+            </div>
+            {cartSummary.itemCount === 0 && (
+              <p className="text-[10.5px] text-stone-500 font-medium mt-0.5">
+                جاهز لإضافة الأصناف
+              </p>
+            )}
+          </div>
         </div>
 
         {cart.length > 0 && (
           <button
+            type="button"
             onClick={clearCart}
             title="تفريغ هذه السلة بالكامل"
-            className="text-warm-200 hover:text-white text-xs font-semibold hover:bg-brand-900/60 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+            className="text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-[11px] font-bold px-2.5 py-1 rounded-xl transition-colors flex items-center gap-1 cursor-pointer active:scale-95 shrink-0"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3 h-3" />
             <span>تفريغ</span>
           </button>
         )}
       </div>
 
-      {/* Cart Line Items List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-warm-50/40">
+      {/* Cart Line Items Viewport */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-warm-50/70">
         {cart.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-stone-400 p-6 text-center">
-            <div className="w-16 h-16 rounded-full bg-warm-100 flex items-center justify-center mb-3">
-              <ShoppingBag className="w-8 h-8 text-stone-300" />
+            <div className="w-16 h-16 rounded-3xl bg-white border border-warm-200 shadow-card flex items-center justify-center mb-3.5 text-warm-400">
+              <ShoppingBag className="w-7 h-7" />
             </div>
-            <p className="font-bold text-sm text-stone-600">السلة فارغة حالياً</p>
-            <p className="text-xs text-stone-400 mt-1">
-              اختر المنتجات من القائمة أو أضف عربون حجز لبدء الفاتورة
+            <p className="font-black text-sm text-stone-700">السلة فارغة حالياً</p>
+            <p className="text-xs text-stone-500 mt-1 leading-relaxed max-w-[220px]">
+              انقر على أي صنف من القائمة لإضافته فوراً إلى الفاتورة
             </p>
           </div>
         ) : (
@@ -770,20 +759,20 @@ export function CartDrawer() {
         )}
       </div>
 
-      {/* Cart Summary & Checkout Bar */}
-      <div className="p-4 bg-white border-t-2 border-warm-200 shadow-md space-y-2.5">
+      {/* Elevated Digital Receipt Checkout Dock */}
+      <div className="p-4 bg-white border-t border-dashed border-warm-300 shadow-[0_-8px_24px_-12px_rgba(39,4,14,0.1)] space-y-3 shrink-0">
         {/* Financial Breakdown */}
-        <div className="space-y-1.5 text-xs text-stone-700">
-          <div className="flex justify-between">
-            <span>المجموع الإجمالي:</span>
-            <span className="font-mono font-semibold">
+        <div className="space-y-1.5 text-xs text-stone-600">
+          <div className="flex justify-between items-center">
+            <span>المجموع الإجمالي</span>
+            <span className="font-mono font-bold text-stone-800">
               {cartSummary.subtotal.toLocaleString()} {storeSettings.currency}
             </span>
           </div>
 
           {cartSummary.totalDiscount > 0 && (
-            <div className="flex justify-between text-rose-600 font-semibold">
-              <span>إجمالي الخصومات:</span>
+            <div className="flex justify-between items-center text-rose-700 font-bold">
+              <span>إجمالي الخصومات</span>
               <span className="font-mono">
                 -{cartSummary.totalDiscount.toLocaleString()} {storeSettings.currency}
               </span>
@@ -791,87 +780,88 @@ export function CartDrawer() {
           )}
 
           {cartSummary.depositItemsTotal > 0 && (
-            <div className="flex justify-between text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded">
-              <span>منها عربون حجز:</span>
+            <div className="flex justify-between items-center text-emerald-800 font-bold bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-xl">
+              <span>منها عربون حجز</span>
               <span className="font-mono">
                 {cartSummary.depositItemsTotal.toLocaleString()} {storeSettings.currency}
               </span>
             </div>
           )}
 
-          <div className="flex justify-between items-baseline pt-2 border-t border-stone-200 text-sm sm:text-base font-black text-brand-900">
-            <span>المبلغ الصافي للدفع:</span>
-            <div className="text-left font-mono text-xl sm:text-2xl text-brand-800">
+          {/* Commanding Net Total Row */}
+          <div className="flex justify-between items-baseline pt-2.5 mt-1 border-t border-warm-200">
+            <span className="text-sm font-black text-stone-900">الصافي للدفع</span>
+            <div className="text-left font-mono font-black text-2xl text-brand-800 tracking-tight">
               {cartSummary.itemsNet.toLocaleString()}{' '}
-              <span className="text-xs font-sans font-normal text-stone-600">
+              <span className="text-xs font-arabic font-semibold text-stone-500">
                 {storeSettings.currency}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Checkout Action Buttons: 3 Equal-Width Buttons */}
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
-          {/* 1. Button 1: Quick Cash Pay (Shift+Enter) - Green */}
+        {/* 3 Tactile Checkout Action Buttons */}
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
+          {/* 1. Quick Cash Pay (Shift+Enter) */}
           <button
             type="button"
             disabled={cart.length === 0}
             onClick={handleQuickCashPay}
-            title="دفع سريع نقداً وتسجيل الفاتورة فوراً وتفريغ السلة بدون طباعة (اختصار: Shift+Enter)"
-            className={`py-2.5 px-1 rounded-xl font-black text-xs flex flex-col items-center justify-center gap-1 shadow-md transition-all active:scale-[0.98] ${
+            title="دفع سريع نقداً بدون طباعة (Shift+Enter)"
+            className={`py-2.5 px-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${
               cart.length === 0
-                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-900/30 hover:shadow-lg cursor-pointer border border-emerald-600/50'
+                ? 'bg-warm-100 text-stone-400 cursor-not-allowed'
+                : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md shadow-emerald-900/20 cursor-pointer'
             }`}
           >
             <div className="flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
               <span className="truncate">دفع سريع</span>
             </div>
-            <span className="text-[10px] font-mono text-emerald-200 font-bold">(Shift+↵)</span>
+            <span className="text-[10px] font-mono opacity-80">Shift+↵</span>
           </button>
 
-          {/* 2. Button 2: Direct Print (F4) - Dark Red / Primary */}
+          {/* 2. Direct Print (F4) - Primary Classic Burgundy */}
           <button
             type="button"
             disabled={cart.length === 0}
             onClick={handleDirectPrint}
-            title="إتمام الطلب وإرسال أمر الطباعة المباشرة على الطابعة الحرارية وتفريغ السلة (اختصار: F4)"
-            className={`py-2.5 px-1 rounded-xl font-black text-xs flex flex-col items-center justify-center gap-1 shadow-md transition-all active:scale-[0.98] ${
+            title="إتمام الطلب والطباعة المباشرة (F4)"
+            className={`py-2.5 px-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${
               cart.length === 0
-                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                : 'bg-brand-800 hover:bg-brand-900 text-white shadow-brand-900/30 hover:shadow-lg cursor-pointer border border-gold-500/30'
+                ? 'bg-warm-100 text-stone-400 cursor-not-allowed'
+                : 'bg-brand-800 hover:bg-brand-900 text-white shadow-md shadow-brand-950/25 border border-gold-400/35 cursor-pointer'
             }`}
           >
             <div className="flex items-center gap-1">
-              <Printer className="w-3.5 h-3.5 text-gold-400 shrink-0" />
+              <Printer className="w-3.5 h-3.5 text-gold-300 shrink-0" />
               <span className="truncate">طباعة</span>
             </div>
-            <span className="text-[10px] font-mono text-gold-300 font-bold">(F4)</span>
+            <span className="text-[10px] font-mono text-gold-200/90">F4</span>
           </button>
 
-          {/* 3. Button 3: Preview, Edit & Print - Blue / Secondary */}
+          {/* 3. Preview, Edit & Print */}
           <button
             type="button"
             disabled={cart.length === 0}
             onClick={() => setIsPaymentModalOpen(true)}
-            title="معاينة الوصل المباشرة، تعديل طريقة الدفع والخصم والملاحظات ثم الطباعة"
-            className={`py-2.5 px-1 rounded-xl font-black text-xs flex flex-col items-center justify-center gap-1 shadow-md transition-all active:scale-[0.98] ${
+            title="معاينة الوصل وتعديل طريقة الدفع والخصم والملاحظات"
+            className={`py-2.5 px-2 rounded-2xl font-black text-xs flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.97] ${
               cart.length === 0
-                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-900/30 hover:shadow-lg cursor-pointer border border-blue-500/50'
+                ? 'bg-warm-100 text-stone-400 cursor-not-allowed'
+                : 'bg-stone-800 hover:bg-stone-900 text-white shadow-md shadow-stone-900/20 cursor-pointer'
             }`}
           >
             <div className="flex items-center gap-1">
-              <FileEdit className="w-3.5 h-3.5 text-blue-200 shrink-0" />
-              <span className="truncate">تعديل وطباعة</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-gold-300 shrink-0" />
+              <span className="truncate">تعديل ودفع</span>
             </div>
-            <span className="text-[10px] text-blue-200 font-bold">معاينة 👁️</span>
+            <span className="text-[10px] opacity-75">معاينة</span>
           </button>
         </div>
       </div>
 
-      {/* Payment Calculator Modal */}
+      {/* Payment Calculator & Preview Modal */}
       <PaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
@@ -880,32 +870,34 @@ export function CartDrawer() {
 
       {/* Delete / Clear Suspended Cart Confirmation Modal */}
       {cartToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 text-right border border-warm-200 animate-fade-in">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto mb-3">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm select-none animate-fade-in">
+          <div className="bg-white rounded-3xl shadow-elevated max-w-sm w-full p-6 text-right border border-warm-200 animate-scale-up">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center mx-auto mb-3.5">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="text-base font-black text-stone-900 text-center mb-1">
               إلغاء الفاتورة المعلقة
             </h3>
-            <p className="text-xs text-stone-600 text-center mb-4 leading-relaxed">
-              هل أنت متأكد من إلغاء وحذف <span className="font-bold text-stone-900">{cartToDelete.name}</span> وتفريغ محتوياتها ({cartToDelete.items?.reduce((s, i) => s + i.quantity, 0) || 0} مواد)؟
+            <p className="text-xs text-stone-600 text-center mb-5 leading-relaxed">
+              هل أنت متأكد من إلغاء وحذف{' '}
+              <span className="font-black text-stone-900">{cartToDelete.name}</span> وتفريغ محتوياتها (
+              {cartToDelete.items?.reduce((s, i) => s + i.quantity, 0) || 0} مواد)؟
             </p>
-            <div className="flex gap-2">
+            <div className="flex gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   removeCart(cartToDelete.id);
                   setCartToDelete(null);
                 }}
-                className="flex-1 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                className="flex-1 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl text-xs transition-all cursor-pointer active:scale-98"
               >
                 نعم، حذف الفاتورة
               </button>
               <button
                 type="button"
                 onClick={() => setCartToDelete(null)}
-                className="flex-1 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                className="flex-1 py-2.5 bg-warm-100 hover:bg-warm-200 text-stone-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 تراجع
               </button>

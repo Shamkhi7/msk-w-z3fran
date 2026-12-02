@@ -15,12 +15,12 @@ export function CombinedExpensesReceipt({ expenses, sessionMeta, storeSettings }
   }
 
   const now = new Date();
-  const formattedDate = now.toLocaleDateString('ar-IQ', {
+  const formattedDate = now.toLocaleDateString('ar-IQ-u-nu-latn', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   });
-  const formattedTime = now.toLocaleTimeString('ar-IQ', {
+  const formattedTime = now.toLocaleTimeString('ar-IQ-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit',
   });

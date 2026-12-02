@@ -8,12 +8,12 @@ export function ExpenseVoucherReceipt({ expense, storeSettings }) {
 
   const typo = getReceiptTypography(storeSettings);
   const dateObj = new Date(expense.date);
-  const formattedDate = dateObj.toLocaleDateString('ar-IQ', {
+  const formattedDate = dateObj.toLocaleDateString('ar-IQ-u-nu-latn', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   });
-  const formattedTime = dateObj.toLocaleTimeString('ar-IQ', {
+  const formattedTime = dateObj.toLocaleTimeString('ar-IQ-u-nu-latn', {
     hour: '2-digit',
     minute: '2-digit',
   });
